@@ -30,7 +30,7 @@ Node does not read `.env` by itself: either export the variables as above, or ru
 - Sessions live in server memory: restarting the server signs you out.
 
 ## Deploy (recommended: Render, Railway, Fly.io or any VPS/Docker host)
-This app needs a **long-running Node server with a persistent disk** (sessions in memory, content in a file). That is why it does **not** fit Vercel or Cloudflare Pages/Workers as-is: their file systems are not persistent, and serverless instances would lose sessions. (Porting auth to a database/KV store would be needed for those.)
+Two supported modes: **(A) Vercel + Supabase** (serverless; sessions, rate limits and content stored in Supabase) and **(B) a Node host with a persistent disk** (Render/Docker/VPS; file storage). Mode A is below. If you deploy only the static `public/` folder, the API does not exist and owner login cannot work.
 
 ### Render (uses `render.yaml`)
 1. Create a GitHub repository and push this folder (`.env` is git-ignored).
@@ -53,4 +53,19 @@ A hosting account (Render/Railway/Fly/VPS), a Git host (GitHub) if using Bluepri
 
 ## Files
 `server.js` server, auth and API · `lib/auth.js` scrypt hashing · `public/` site (index.html, style.css, app.js, assets/) · `originals/` untouched source photos + lossless cutout · `tests/auth.test.js` · `.env.example` · `Dockerfile` · `render.yaml`.
-There is no database or migrations in this build (content is one JSON file); there is no lockfile because there are no dependencies.
+Database: optional Supabase tables via supabase/migrations/001_portfolio_owner_tables.sql (content is otherwise one JSON file). No lockfile because there are no dependencies.
+
+## Vercel + Supabase (mode A) — fixes "No server detected"
+**Why that message appeared:** a static-only deployment serves `public/` but has no `/api/*`, so `/api/me` and `/api/login` return 404 and the page cannot sign you in. This build adds `api/[...path].js` (Vercel serverless function) which handles every `/api/*` route, plus `vercel.json`.
+
+1. **Supabase:** open the SQL editor of the project and run `supabase/migrations/001_portfolio_owner_tables.sql`. It only creates three `owner_*` tables in the `portfolio` schema (RLS on, service-role access only) and does not touch any other table. Then Project Settings → API → *Exposed schemas* → add `portfolio`.
+2. **Owner password (never typed into chat or git):** on your own computer run `npm run hash -- "your long passphrase"` and copy the output (`scrypt$...`).
+3. **Vercel → your existing project → Settings → Environment Variables** (Production), add:
+   - `OWNER_PASSWORD_HASH` = the hash from step 2 (or, for the initial password only, `OWNER_PASSWORD`; switch to the hash soon)
+   - `SESSION_SECRET` = 48+ random characters (`node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`)
+   - `SUPABASE_URL` = your project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` = the service-role key (server-side only; mark as *Sensitive*). Never put it in frontend code.
+4. Deploy this folder to the same Vercel project (Git push or `vercel --prod`). Settings → General: Framework Preset *Other*, no build command, output directory `public` (also set in `vercel.json`).
+5. Open `https://YOUR-DOMAIN/api/health`. It must show `"ok": true`, `"storage": "supabase"`, `"storageReachable": true`. If not, `problems` says exactly what is missing.
+6. Click the lock icon and sign in.
+The previous project's existing `portfolio` RPC functions were not available to me, so this build talks to the three new tables directly rather than to those RPCs.
