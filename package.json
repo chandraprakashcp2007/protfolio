@@ -1,0 +1,1 @@
+{"name":"chandra-prakash-portfolio","version":"1.0.0","private":true,"description":"Cinematic portfolio with server-side owner login (zero npm dependencies).","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test tests/auth.test.js tests/supabase.test.js","hash":"node scripts/hash-password.js"},"license":"UNLICENSED"}

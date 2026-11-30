@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: chandra-prakash-portfolio
+    runtime: node
+    plan: starter            # persistent disks need a paid instance
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: OWNER_PASSWORD     # you enter this in the Render dashboard
+        sync: false
+    disk:
+      name: portfolio-data
+      mountPath: /var/data
+      sizeGB: 1
