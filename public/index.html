@@ -7,28 +7,28 @@
 <div id="intro" role="dialog" aria-label="Introduction"><button class="sk" id="skip">Skip intro</button><div class="stage"><div class="smoke"></div><canvas id="pt"></canvas><i class="st" style="top:18%;animation-delay:0.1s"></i><i class="st" style="top:34%;animation-delay:0.7s"></i><i class="st" style="top:52%;animation-delay:0.3s"></i><i class="st" style="top:70%;animation-delay:1s"></i><i class="st" style="top:84%;animation-delay:0.5s"></i><div class="pw"><div class="tilt"><img id="ip" alt="Chandra Prakash in a black suit and white shirt" src="assets/portrait.webp"><div class="sweep"></div></div></div><div class="ttl"><h1 id="nm" aria-label="Chandra Prakash"></h1><p class="w">WELCOME TO MY PORTFOLIO</p><p class="t">DEVELOPER. ENGINEER. INNOVATOR.</p></div></div></div>
 
 <nav id="nav"><a class="logo" href="#home">CP</a>
-<div class="links"><a href="#home">Home</a><a href="#about">About me</a><a href="#projects">Projects</a><a href="#certs">Certifications</a><a href="#intern">Internships</a><a href="#skills">Skills</a><a href="#edu">Education</a><a href="#resume">Resume</a><a href="#contact">Contact</a></div>
+<div class="links"><a href="#home">Home</a><a href="#about">About me</a><a href="#projects">Projects</a><a href="#certs">Certifications</a><a href="#intern">Internships</a><a href="#skills">Skills</a><a href="#edu">Education</a><a href="#achievements">Achievements</a><a href="#resume">Resume</a><a href="#contact">Contact</a></div>
 <button class="lock" id="lk" aria-label="Owner login">🔒</button></nav>
 
 <main>
 <header class="hero" id="home"><div>
 <p class="tag">THINK. BUILD. INNOVATE.</p>
 <h1>CHANDRA<br>PRAKASH</h1>
-<p class="sub">Bachelor of Engineering<br><span data-f="department">[Department — editable placeholder]</span></p>
-<p class="sub" data-f="headline" hidden></p>
-<a class="btn p" href="#projects">Explore my journey</a><a class="btn" href="#projects">View my projects</a><a class="btn" href="#resume">Download resume</a></div>
+<p class="sub" id="heroSummary">Bachelor of Engineering<br><span data-f="department">[Department — editable placeholder]</span></p>
+<p class="sub" id="heroHeadline" data-f="headline" hidden></p>
+<a class="btn p" href="#projects">Explore my journey</a><a class="btn" href="#projects">View my projects</a><a class="btn" id="resumeButton" href="#resume">Download resume</a></div>
 <div class="figure"><img id="hp" alt="Chandra Prakash in a black suit and white shirt"></div></header>
 
 <section class="c" id="about"><h2>About me</h2><div class="empty">Chandra Prakash<br>Bachelor of Engineering · <span data-f="department">[Department]</span><br><br><span data-f="intro">Your story will appear here once you add it.</span></div></section>
-<section class="c" id="projects"><h2>Projects</h2>
-<div class="row"><div class="empty">Deployed projects. Your next creation starts here.</div><div class="empty">Current projects. Nothing in progress yet.</div><div class="empty">Previous projects. Your archive starts here.</div></div></section>
-<section class="c" id="certs"><h2>Certifications</h2><div class="count" aria-live="polite">CERTIFIED — 0</div><div class="empty">No certificates added yet.</div></section>
-<section class="c" id="intern"><h2>Internships</h2><div class="empty">Experience will appear here.</div></section>
-<section class="c" id="skills"><h2>Skill universe</h2><div class="empty">Add your technologies.</div></section>
-<section class="c" id="edu"><h2>Education</h2><div class="row"><div class="empty">Schooling. No entries yet.</div><div class="empty">Academic journey. No entries yet.</div><div class="empty">Season 01. Your story begins here.</div></div></section>
-<section class="c" id="resume"><h2>Resume</h2><div class="empty">No resume uploaded yet.</div></section>
+<section class="c" id="projects"><h2>Projects</h2><div class="portfolio-grid" id="projectsList"></div></section>
+<section class="c" id="certs"><h2>Certifications</h2><div class="count" id="certCount" aria-live="polite"></div><div class="portfolio-grid" id="certificatesList"></div></section>
+<section class="c" id="intern"><h2>Internships</h2><div class="portfolio-grid" id="internshipsList"></div></section>
+<section class="c" id="skills"><h2>Skill universe</h2><div class="portfolio-grid" id="skillsList"></div></section>
+<section class="c" id="edu"><h2>Education</h2><div class="portfolio-grid" id="educationList"></div></section>
+<section class="c" id="achievements"><h2>Achievements & awards</h2><div class="portfolio-grid" id="achievementsList"></div></section>
+<section class="c" id="resume"><h2>Resume</h2><div id="resumeContent"></div></section>
 <section class="c" id="contact"><h2>The next great thing starts with a conversation.</h2>
-<p class="sub">Let's collaborate. Email: <a style="color:#FF2D2D" href="mailto:chandraprakashcp2007@gmail.com">chandraprakashcp2007@gmail.com</a></p>
+<p class="sub" id="contactDetails">Let's collaborate. <span id="contactEmail">Email: <a style="color:#FF2D2D" href="mailto:chandraprakashcp2007@gmail.com">chandraprakashcp2007@gmail.com</a></span> <span id="contactMeta"></span></p>
 <form id="cf">
 <input placeholder="Name" required aria-label="Name"><input type="email" placeholder="Email" required aria-label="Email">
 <textarea rows="5" placeholder="Message" required aria-label="Message"></textarea>
@@ -36,15 +36,17 @@
 </main>
 <footer><span>Developed by Chandra Prakash.</span><span id="soc"></span><button class="btn" id="rp" style="margin:0">Replay introduction</button></footer>
 
-<dialog id="dlg" class="dl"><h2 style="font-size:30px">Chandra Control Center</h2>
-<form id="lf"><p style="color:var(--mut)" id="lnote">Owner sign-in. Visitors do not need an account.</p><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password" required>
+<dialog id="dlg" class="dl studio">
+<div class="studio-head"><div><p class="tag">OWNER STUDIO</p><h2>Portfolio CMS</h2></div><div class="studio-head-actions"><button class="btn" id="lo" type="button">Sign out</button><button class="btn" type="button" data-close aria-label="Close Owner Studio">Close</button></div></div>
+<form id="lf"><p class="studio-intro">Sign in to manage your public portfolio. Visitors do not need an account.</p><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password" required>
 <p class="msg" id="lmsg" role="alert"></p><div class="row2"><button class="btn p" type="submit">Sign in</button><button class="btn" type="button" data-close>Close</button></div></form>
-<form id="pf" hidden><p style="color:var(--mut)">Edit the public text. Changes appear on the site immediately.</p>
-<label for="f_department">Department</label><input id="f_department" maxlength="120">
-<label for="f_headline">Professional headline</label><input id="f_headline" maxlength="160">
-<label for="f_intro">Introduction (About section)</label><textarea id="f_intro" rows="6" maxlength="5000"></textarea>
-<label for="f_github">GitHub URL (https://)</label><input id="f_github" maxlength="300">
-<label for="f_linkedin">LinkedIn URL (https://)</label><input id="f_linkedin" maxlength="300">
-<p class="msg" id="pmsg" role="status"></p><div class="row2"><button class="btn p" type="submit">Save changes</button><button class="btn" type="button" id="lo">Sign out</button><button class="btn" type="button" data-close>Close</button></div></form></dialog>
+<section id="studio" hidden aria-label="Portfolio content management">
+<nav class="studio-nav" id="studioNav" aria-label="Owner Studio sections"></nav>
+<div class="studio-main"><div class="studio-summary" id="studioSummary"></div>
+<div class="studio-toolbar"><input id="studioSearch" type="search" placeholder="Search content" aria-label="Search content"><select id="studioFilter" aria-label="Filter by publishing status"><option value="all">All content</option><option value="published">Published</option><option value="draft">Drafts</option></select><select id="studioSort" aria-label="Sort content"><option value="order">Manual order</option><option value="title">Title A–Z</option></select><button class="btn p" id="studioAdd" type="button">Add new</button></div>
+<div class="studio-content"><div id="studioList" class="studio-list"></div><form id="studioEditor" class="studio-editor" hidden></form></div>
+<p class="msg" id="studioMsg" role="status"></p></div>
+</section>
+</dialog>
 
 <script src="app.js"></script></body></html>

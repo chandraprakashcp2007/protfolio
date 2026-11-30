@@ -33,6 +33,25 @@ test('owner saves content; it persists in the database across a full server rest
   const me = await (await fetch(B + '/api/me', { headers: { cookie } })).json(); assert.equal(me.authenticated, true);
   assert.equal((await post('/api/content', { department: 'x' }, { cookie }, 'PUT')).status, 403);   // no CSRF token
 });
+test('Supabase CMS collections preserve drafts, publishing, ordering, and CRUD', async () => {
+  const anonymous = await fetch(B + '/api/studio'); assert.equal(anonymous.status, 401);
+  const draftResponse = await post('/api/items/skills', { name: 'TypeScript', category: 'Development', level: 'Advanced' }, { cookie, 'x-csrf-token': csrf });
+  assert.equal(draftResponse.status, 201); const draft = await draftResponse.json();
+  assert.equal((await (await fetch(B + '/api/content')).json()).skills.length, 0);
+  const studio = await fetch(B + '/api/studio', { headers: { cookie } }); assert.equal((await studio.json()).collections.skills[0].name, 'TypeScript');
+  const updated = await post(`/api/items/skills/${draft.id}`, { name: 'TypeScript', category: 'Development', level: 'Advanced', published: true, sortOrder: 3 }, { cookie, 'x-csrf-token': csrf }, 'PUT');
+  assert.equal(updated.status, 200);
+  const published = await (await fetch(B + '/api/content')).json(); assert.equal(published.skills[0].name, 'TypeScript'); assert.equal(published.skills[0].sortOrder, 3);
+  assert.equal((await post(`/api/items/skills/${draft.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 200);
+});
+test('Supabase asset uploads are server authenticated and removable', async () => {
+  const data = Buffer.from('%PDF-1.7\nCMS test');
+  const upload = await fetch(B + '/api/upload', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/pdf', 'x-file-name': 'cms-test.pdf' }, body: data });
+  assert.equal(upload.status, 201); const asset = await upload.json();
+  const publicFile = await fetch(asset.url); assert.equal(publicFile.status, 200);
+  assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 200);
+  assert.equal((await fetch(asset.url)).status, 404);
+});
 test('logout invalidates the session server-side (cookie replay fails)', async () => {
   assert.equal((await post('/api/logout', {}, { cookie, 'x-csrf-token': csrf })).status, 200);
   assert.equal((await (await fetch(B + '/api/me', { headers: { cookie } })).json()).authenticated, false);

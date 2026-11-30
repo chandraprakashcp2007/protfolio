@@ -36,6 +36,61 @@ test('login, CSRF, save, logout', async () => {
   assert.equal((await post('/api/logout', {}, { cookie, 'x-csrf-token': csrf })).status, 200);
   assert.equal((await post('/api/content', {}, { cookie, 'x-csrf-token': csrf }, 'PUT')).status, 401);
 });
+test('Owner Studio collections support draft, publish, public filtering, edit and delete', async () => {
+  const login = await post('/api/login', { password: PW }), cookie = login.headers.get('set-cookie').split(';')[0], { csrf } = await login.json();
+  const h = { cookie, 'x-csrf-token': csrf }, studio = await fetch(B + '/api/studio', { headers: { cookie } });
+  assert.equal(studio.status, 200);
+  const draft = await post('/api/items/projects', { title: 'Private draft', description: 'Draft project' }, h);
+  assert.equal(draft.status, 201); const item = await draft.json();
+  assert.equal((await (await fetch(B + '/api/content')).json()).projects.some(x => x.id === item.id), false);
+  const published = await post(`/api/items/projects/${item.id}`, { title: 'Published project', description: '', technologies: '', link: '', repo: '', demo: '', thumbnail: '', images: '', published: true, sortOrder: 0 }, h, 'PUT');
+  assert.equal(published.status, 200);
+  assert.equal((await (await fetch(B + '/api/content')).json()).projects[0].title, 'Published project');
+  assert.equal((await post(`/api/items/projects/${item.id}`, { title: 'Bad URL', description: '', technologies: '', link: 'javascript:alert(1)', repo: '', demo: '', thumbnail: '', images: '', published: true, sortOrder: 0 }, h, 'PUT')).status, 400);
+  assert.equal((await post(`/api/items/projects/${item.id}`, {}, h, 'DELETE')).status, 200);
+  assert.equal((await (await fetch(B + '/api/content')).json()).projects.length, 0);
+});
+test('Every CMS collection and profile supports draft, publish, edit and delete safely', async () => {
+  const login = await post('/api/login', { password: PW }), cookie = login.headers.get('set-cookie').split(';')[0], { csrf } = await login.json(), h = { cookie, 'x-csrf-token': csrf };
+  const cases = [
+    ['projects', { title: 'Project', description: 'First', technologies: '', link: '', repo: '', demo: '', thumbnail: '', images: '' }, 'title'],
+    ['certificates', { title: 'Certificate', issuer: 'Issuer', issueDate: '', credentialUrl: '', documentUrl: '', mediaId: '', description: '' }, 'title'],
+    ['internships', { role: 'Intern', company: 'Company', startDate: '', endDate: '', description: '', link: '' }, 'role'],
+    ['skills', { name: 'JavaScript', category: 'Code', level: '' }, 'name'],
+    ['education', { institution: 'School', degree: 'Degree', field: '', startDate: '', endDate: '', description: '' }, 'institution'],
+    ['achievements', { title: 'Award', issuer: 'Issuer', date: '', description: '', link: '' }, 'title'],
+    ['socialLinks', { label: 'Portfolio', url: 'https://example.test' }, 'label']
+  ];
+  for (const [section, fields, label] of cases) {
+    const create = await post(`/api/items/${section}`, fields, h); assert.equal(create.status, 201, section); const item = await create.json();
+    assert.equal((await (await fetch(B + '/api/content')).json())[section].some(x => x.id === item.id), false, section);
+    const update = await post(`/api/items/${section}/${item.id}`, { ...fields, [label]: `${fields[label]} edited`, published: true, sortOrder: 2 }, h, 'PUT'); assert.equal(update.status, 200, section);
+    const publicResponse = await fetch(B + '/api/content'), publicData = await publicResponse.json();
+    assert.equal(publicData[section][0][label], `${fields[label]} edited`, section);
+    assert.equal((await post(`/api/items/${section}/${item.id}`, {}, h, 'DELETE')).status, 200, section);
+  }
+  const original = await (await fetch(B + '/api/content')).json();
+  const draft = { fullName: 'Portfolio owner', department: original.department || '', headline: 'Draft headline', intro: '', email: '', phone: '', location: '', github: '', linkedin: '', website: '', photoUrl: '', photoMediaId: '', resumeUrl: '', resumeMediaId: '' };
+  assert.equal((await post('/api/profile', { profile: draft, publish: false }, h)).status, 200);
+  assert.notEqual((await (await fetch(B + '/api/content')).json()).headline, 'Draft headline');
+  assert.equal((await post('/api/profile', { profile: draft, publish: true }, h)).status, 200);
+  assert.equal((await (await fetch(B + '/api/content')).json()).headline, 'Draft headline');
+});
+test('Uploads validate PDF signatures and serve files without exposing upload paths', async () => {
+  const login = await post('/api/login', { password: PW }), cookie = login.headers.get('set-cookie').split(';')[0], { csrf } = await login.json();
+  const h = { cookie, 'x-csrf-token': csrf, 'content-type': 'application/pdf', 'x-file-name': 'resume.pdf' };
+  assert.equal((await fetch(B + '/api/upload', { method: 'POST', headers: h, body: Buffer.from('not a PDF') })).status, 400);
+  const upload = await fetch(B + '/api/upload', { method: 'POST', headers: h, body: Buffer.from('%PDF-1.7\nportfolio') });
+  assert.equal(upload.status, 201); const asset = await upload.json();
+  assert.equal((await fetch(B + asset.url)).status, 200);
+  const cert = await post('/api/items/certificates', { title: 'Uploaded certificate', issuer: '', issueDate: '', credentialUrl: '', documentUrl: '', mediaId: asset.id, description: '' }, { cookie, 'x-csrf-token': csrf });
+  assert.equal(cert.status, 201);
+  assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 409);
+  const record = await cert.json();
+  assert.equal((await post(`/api/items/certificates/${record.id}`, { title: 'Uploaded certificate', issuer: '', issueDate: '', credentialUrl: '', documentUrl: '', mediaId: '', description: '', published: false, sortOrder: 0 }, { cookie, 'x-csrf-token': csrf }, 'PUT')).status, 200);
+  assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 200);
+  assert.equal((await fetch(B + asset.url)).status, 404);
+});
 test('wrong password rejected, then rate limited', async () => {
   for (let i = 0; i < 5; i++) assert.equal((await post('/api/login', { password: 'wrong' + i })).status, 401);
   assert.equal((await post('/api/login', { password: 'wrong' })).status, 429);
