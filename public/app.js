@@ -13,7 +13,7 @@ addEventListener('pageshow',e=>{if(e.persisted)play()});
 $('skip').onclick=end;addEventListener('keydown',e=>{if(e.key==='Escape'&&!intro.classList.contains('out'))end()});
 addEventListener('pointermove',e=>{document.querySelector('.figure').style.setProperty('--px',((e.clientX/innerWidth-.5)*-16)+'px');const t=document.querySelector('.tilt');t.style.setProperty('--ry',((e.clientX/innerWidth-.5)*8)+'deg');t.style.setProperty('--rx',((.5-e.clientY/innerHeight)*5)+'deg')},{passive:true});
 $('rp').onclick=play;
-let csrf=null,studioData=null,currentSection='profile',editing=null;
+let csrf=null,studioData=null,currentSection='profile',editing=null,formDirty=false;
 const api=(u,m='GET',b)=>fetch(u,{method:m,credentials:'same-origin',headers:{...(b?{'Content-Type':'application/json'}:{}),...(csrf?{'X-CSRF-Token':csrf}:{})},body:b?JSON.stringify(b):undefined});
 const definitions={
  profile:{label:'Profile & contact',fields:[['fullName','Display name'],['department','Department'],['headline','Professional headline'],['intro','About / introduction','textarea'],['email','Contact email','email'],['phone','Phone'],['location','Location'],['github','GitHub URL','url'],['linkedin','LinkedIn URL','url'],['website','Website URL','url']],uploads:[['photoUrl','photoMediaId','Profile photograph','image/*'],['resumeUrl','resumeMediaId','Resume (PDF)','application/pdf']]},
@@ -35,7 +35,7 @@ function card(title,lines,urls=[]){const box=node('article',undefined,'portfolio
 function renderPublic(c){
  document.querySelectorAll('[data-f]').forEach(e=>{const key=e.dataset.f;if(Object.hasOwn(c,key)){const value=typeof c[key]==='string'?c[key]:'';e.textContent=value;e.hidden=!value.trim()}});
  if(Object.hasOwn(c,'fullName')){const name=typeof c.fullName==='string'&&c.fullName.trim()?c.fullName:'Chandra Prakash';const words=name.trim().split(/\s+/);$('nm').setAttribute('aria-label',name);const heading=document.querySelector('.hero h1');heading.textContent=words.join('\n').toUpperCase();heading.style.whiteSpace='pre-line'}
- if(Object.hasOwn(c,'photoUrl')){const url=escUrl(c.photoUrl)?c.photoUrl:'assets/portrait.webp';$('hp').src=url;$('ip').src=url}
+  if(Object.hasOwn(c,'photoUrl')){const url=escUrl(c.photoUrl)?c.photoUrl:'assets/portrait.webp';$('hp').src=url;$('ip').src=url;ip.parentNode.style.setProperty('--cut','url('+url+')')}
  if(Object.hasOwn(c,'headline')){$('heroHeadline').hidden=!c.headline;$('heroHeadline').textContent=c.headline||''}
  if(Object.hasOwn(c,'department')){$('heroSummary').textContent='';$('heroSummary').append('Bachelor of Engineering',document.createElement('br'),node('span',c.department||''));$('heroSummary').lastChild.hidden=!c.department}
  const socials=$('soc');socials.textContent='';[['github','GitHub'],['linkedin','LinkedIn'],['website','Website']].forEach(([key,label])=>{const a=link(label,c[key]);if(a)socials.append(a)});(c.socialLinks||[]).forEach(item=>{const a=link(item.label,item.url);if(a&&item.published!==false)socials.append(a)});
@@ -59,6 +59,7 @@ lf.onsubmit=async e=>{e.preventDefault();lmsg.textContent='';try{const r=await a
 $('lo').onclick=async()=>{try{await api('/api/logout','POST',{})}catch(e){}csrf=null;studioData=null;lf.hidden=false;studio.hidden=true;dlg.close()};
 const labelFor=k=>definitions[k]?.label||k;
 function renderStudio(){
+  formDirty=false;
  const nav=$('studioNav');nav.textContent='';['profile',...collections,'media'].forEach(key=>{const b=node('button',labelFor(key));b.type='button';b.className=key===currentSection?'active':'';b.onclick=()=>{currentSection=key;editing=null;renderStudio()};nav.append(b)});
  const summary=$('studioSummary');summary.textContent='';const counts=[['Published',collections.reduce((n,k)=>n+(studioData.collections[k]||[]).filter(x=>x.published).length,0)],['Drafts',collections.reduce((n,k)=>n+(studioData.collections[k]||[]).filter(x=>!x.published).length,0)],['Media assets',(studioData.media||[]).length]];
  counts.forEach(([label,value])=>{const box=node('div',undefined,'summary-card');box.append(node('strong',String(value)),node('span',label));summary.append(box)});
@@ -78,7 +79,7 @@ function renderList(){
 function itemTitle(x){return x.title||x.name||x.role||x.institution||x.label||'Untitled'}
 async function reorder(targetId,draggedId){if(!targetId||!draggedId||targetId===draggedId)return;const items=studioData.collections[currentSection].slice().sort((a,b)=>a.sortOrder-b.sortOrder),from=items.findIndex(x=>x.id===draggedId),to=items.findIndex(x=>x.id===targetId);if(from<0||to<0)return;items.splice(to,0,items.splice(from,1)[0]);try{for(let i=0;i<items.length;i++){items[i].sortOrder=i;const r=await api(`/api/items/${currentSection}/${items[i].id}`,'PUT',items[i]);if(!r.ok)throw Error((await r.json()).error||'Could not save ordering')}studioData.collections[currentSection]=items;renderList();flash('Order saved.')}catch(e){flash(e.message,true)}}
 function renderEditor(item){
- const form=$('studioEditor');form.textContent='';form.hidden=false;form.onsubmit=e=>e.preventDefault();form.append(node('h3',item.id?'Edit entry':'New entry'));
+ const form=$('studioEditor');form.textContent='';form.hidden=false;formDirty=false;form.onsubmit=e=>e.preventDefault();form.oninput=()=>{formDirty=true};form.append(node('h3',item.id?'Edit entry':'New entry'));
  const def=definitions[currentSection];for(const [key,label,type='text'] of def.fields){const control=type==='textarea'?node('textarea'):node('input');control.id='edit_'+key;control.name=key;control.type=type==='textarea'?'text':type;control.value=item[key]||'';if(type==='hidden'){form.append(control);continue}const l=node('label',label);l.htmlFor='edit_'+key;if(type==='textarea')control.rows=key==='intro'||key==='description'||key==='images'?5:3;if(type==='url'||type==='email')control.autocomplete='url';form.append(l,control)}
  for(const [urlKey,idKey] of def.uploads||[]){for(const key of [urlKey,idKey].filter(Boolean)){if(form.elements[key])continue;const hidden=node('input');hidden.type='hidden';hidden.name=key;hidden.value=item[key]||'';form.append(hidden)}}
  for(const [urlKey,idKey,label,accept,multiple] of def.uploads||[]){
@@ -97,7 +98,7 @@ function renderEditor(item){
   }catch(err){status.textContent=err.message;flash(err.message,true)}}};
   form.append(wrap)
  }
- const actions=node('div',undefined,'editor-actions'),save=node('button','Save draft','btn'),publish=node('button','Publish','btn p'),cancel=node('button','Cancel','btn');[save,publish,cancel].forEach(b=>b.type='button');save.onclick=()=>saveEditor(false);publish.onclick=()=>saveEditor(true);cancel.onclick=()=>{editing=null;form.hidden=true;renderList()};actions.append(save,publish,cancel);form.append(actions);
+const actions=node('div',undefined,'editor-actions'),save=node('button','Save draft','btn'),publish=node('button','Publish','btn p'),cancel=node('button','Cancel','btn');[save,publish,cancel].forEach(b=>b.type='button');save.onclick=()=>saveEditor(false);publish.onclick=()=>saveEditor(true);cancel.onclick=()=>{if(formDirty&&!confirm('Discard unsaved changes?'))return;formDirty=false;editing=null;form.hidden=true;renderList()};actions.append(save,publish,cancel);form.append(actions);
 }
 async function saveEditor(publish){
  const form=$('studioEditor'),definition=definitions[currentSection],keys=definition.fields.map(([key])=>key);(definition.uploads||[]).forEach(([urlKey,idKey])=>keys.push(urlKey,...(idKey?[idKey]:[])));const values={};[...new Set(keys)].forEach(key=>{const input=form.elements[key];if(input)values[key]=input.value.trim()});if(currentSection==='profile'){try{const r=await api('/api/profile','POST',{profile:values,publish});const d=await r.json();if(!r.ok)throw Error(d.error||'Profile could not be saved');studioData.profile=values;if(publish){const c=await api('/api/content');renderPublic(await c.json())}flash(publish?'Profile published.':'Profile draft saved.');editing=null;form.hidden=true;renderStudio()}catch(e){flash(e.message,true)}return}
@@ -108,6 +109,7 @@ function upload(file,progress){return new Promise((resolve,reject)=>{const xhr=n
 async function deleteItem(item){if(!confirm(`Delete “${itemTitle(item)}”? This cannot be undone.`))return;try{const r=await api(`/api/items/${currentSection}/${item.id}`,'DELETE');const d=await r.json();if(!r.ok)throw Error(d.error||'Delete failed');studioData.collections[currentSection]=studioData.collections[currentSection].filter(x=>x.id!==item.id);renderList();flash('Entry deleted.');const c=await api('/api/content');renderPublic(await c.json())}catch(e){flash(e.message,true)}}
 async function deleteMedia(asset){if(!confirm(`Remove uploaded asset “${asset.filename}”?`))return;try{const r=await api(`/api/media/${asset.id}`,'DELETE');const d=await r.json();if(!r.ok)throw Error(d.error||'Could not remove asset');studioData.media=studioData.media.filter(x=>x.id!==asset.id);renderList();flash('Media asset removed.')}catch(e){flash(e.message,true)}}
 $('studioAdd').onclick=()=>{editing={};renderEditor(editing)};
+addEventListener('beforeunload',e=>{if(formDirty){e.preventDefault();e.returnValue='';}});
 const nav=$('nav'),ls=[...document.querySelectorAll('.links a')];
 addEventListener('scroll',()=>nav.classList.toggle('s',scrollY>40),{passive:true});
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)ls.forEach(a=>a.classList.toggle('on',a.hash==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
