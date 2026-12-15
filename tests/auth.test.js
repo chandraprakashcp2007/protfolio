@@ -76,6 +76,19 @@ test('Every CMS collection and profile supports draft, publish, edit and delete 
   assert.equal((await post('/api/profile', { profile: draft, publish: true }, h)).status, 200);
   assert.equal((await (await fetch(B + '/api/content')).json()).headline, 'Draft headline');
 });
+test('Local profile photo upload is persisted and survives logout/login', async () => {
+  const login = await post('/api/login', { password: PW }), cookie = login.headers.get('set-cookie').split(';')[0], { csrf } = await login.json();
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
+  const upload = await fetch(B + '/api/upload', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'image/png', 'x-file-name': 'profile.png' }, body: png });
+  assert.equal(upload.status, 201); const asset = await upload.json();
+  const profile = { fullName: 'Portfolio owner', department: '', headline: 'Engineer', intro: '', email: '', phone: '', location: '', github: '', linkedin: '', website: '', photoUrl: '', photoMediaId: asset.id, resumeUrl: '', resumeMediaId: '' };
+  const saved = await post('/api/profile', { profile, publish: true }, { cookie, 'x-csrf-token': csrf }); assert.equal(saved.status, 200);
+  const publicBefore = await (await fetch(B + '/api/content')).json(); assert.equal(publicBefore.photoMediaId, asset.id); assert.equal((await fetch(B + publicBefore.photoUrl)).status, 200);
+  assert.equal((await post('/api/logout', {}, { cookie, 'x-csrf-token': csrf })).status, 200);
+  const loginAgain = await post('/api/login', { password: PW }), cookieAgain = loginAgain.headers.get('set-cookie').split(';')[0];
+  const publicAfter = await (await fetch(B + '/api/content')).json(); assert.equal(publicAfter.photoMediaId, asset.id); assert.equal((await fetch(B + publicAfter.photoUrl)).status, 200);
+  assert.equal((await fetch(B + '/api/studio', { headers: { cookie: cookieAgain } })).status, 200);
+});
 test('Uploads validate PDF signatures and serve files without exposing upload paths', async () => {
   const login = await post('/api/login', { password: PW }), cookie = login.headers.get('set-cookie').split(';')[0], { csrf } = await login.json();
   const h = { cookie, 'x-csrf-token': csrf, 'content-type': 'application/pdf', 'x-file-name': 'resume.pdf' };

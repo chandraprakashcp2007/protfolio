@@ -48,9 +48,9 @@ test('Supabase asset uploads are server authenticated and removable', async () =
   const data = Buffer.from('%PDF-1.7\nCMS test');
   const upload = await fetch(B + '/api/upload', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/pdf', 'x-file-name': 'cms-test.pdf' }, body: data });
   assert.equal(upload.status, 201); const asset = await upload.json();
-  const publicFile = await fetch(asset.url); assert.equal(publicFile.status, 200);
+  const publicFile = await fetch(B + asset.url); assert.equal(publicFile.status, 200);
   assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 200);
-  assert.equal((await fetch(asset.url)).status, 404);
+  assert.equal((await fetch(B + asset.url)).status, 404);
 });
 test('logout invalidates the session server-side (cookie replay fails)', async () => {
   assert.equal((await post('/api/logout', {}, { cookie, 'x-csrf-token': csrf })).status, 200);
@@ -68,22 +68,16 @@ test('storage outage gives an accurate error and health says why', async () => {
   const h = await fetch(B + '/api/health'); assert.equal(h.status, 503); const j = await h.json(); assert.equal(j.storageReachable, false);
 });
 
-// ---- Vercel "no database yet" mode: sign-in works with only OWNER_PASSWORD + SESSION_SECRET ----
+// ---- Vercel "no database yet" mode fails closed: production must never be stateless ----
 const { test: t2, before: b2, after: a2 } = require('node:test');
-t2('stateless mode (Vercel without Supabase): login works, saving is refused honestly, tampered cookies fail', async () => {
+t2('Vercel without Supabase fails health and refuses login', async () => {
   const P = 3297, U = `http://127.0.0.1:${P}`;
   const p = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: P, VERCEL: '1', SUPABASE_URL: '', OWNER_PASSWORD: PW, SESSION_SECRET: 'z'.repeat(40) } });
   await new Promise(r => p.stdout.once('data', r));
   try {
-    const h = await (await fetch(U + '/api/health')).json(); assert.equal(h.ok, true); assert.equal(h.storage, 'stateless'); assert.ok(h.warnings.length);
-    const bad = await fetch(U + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'wrong' }) }); assert.equal(bad.status, 401);
-    const ok = await fetch(U + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PW }) }); assert.equal(ok.status, 200);
-    const sc = ok.headers.get('set-cookie'); assert.match(sc, /Secure/); const cookie = sc.split(';')[0]; const { csrf } = await ok.json();
-    assert.equal((await (await fetch(U + '/api/me', { headers: { cookie } })).json()).authenticated, true);
-    const put = await fetch(U + '/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', cookie, 'x-csrf-token': csrf }, body: JSON.stringify({ department: 'x' }) });
-    assert.equal(put.status, 501); assert.equal((await put.json()).code, 'no_db');
-    const forged = cookie.replace(/\.[^.]+$/, '.AAAA'); assert.equal((await (await fetch(U + '/api/me', { headers: { cookie: forged } })).json()).authenticated, false);
-    const forged2 = 'sid=' + Buffer.from(JSON.stringify({ csrf: 'x', exp: Date.now() + 1e6 })).toString('base64url') + '.AAAA';
-    assert.equal((await (await fetch(U + '/api/me', { headers: { cookie: forged2 } })).json()).authenticated, false);
+    const h = await (await fetch(U + '/api/health')).json(); assert.equal(h.ok, false); assert.equal(h.storage, 'unconfigured');
+    assert.match(h.problems.join(' '), /SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY/);
+    const login = await fetch(U + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PW }) });
+    assert.equal(login.status, 503); assert.equal((await login.json()).code, 'misconfigured');
   } finally { p.kill(); }
 });
