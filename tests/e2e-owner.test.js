@@ -15,7 +15,7 @@ test('owner adds, publishes, edits and removes a link; bad links show a readable
   await p.fill('#edit_url', 'kaggle.com/me?x="1"&y=த'); await publish(p);
   const visitor = await openPage(env), a = visitor.locator('#soc a', { hasText: 'Kaggle' }); await a.waitFor(); assert.equal(await a.getAttribute('href'), 'https://kaggle.com/me?x=%221%22&y=%E0%AE%A4');
   await p.click('.studio-entry button:has-text("Edit")'); await p.fill('#edit_label', 'Kaggle'); await p.click('text=Move to drafts'); await msg(p, /draft/);
-  await visitor.reload(); await visitor.waitForFunction(() => document.querySelectorAll('.focus div').length > 0); assert.equal(await a.count(), 0);
+  await visitor.reload(); await visitor.waitForFunction(() => document.querySelectorAll('.ic').length > 0); assert.equal(await a.count(), 0);
   await p.click('.studio-entry button:has-text("Delete")'); await msg(p, /Deleted/); assert.equal(await p.locator('.studio-entry').count(), 0); await visitor.context().close();
 });
 test('certificates: upload, preview, publish, reorder, public carousel, viewer and download', async () => {

@@ -27,7 +27,7 @@ export function renderCertificates(certs) {
   track.replaceChildren(...certs.map(c => {
     const doc = docs.find(d => d.id === c.id), open = () => openViewer(docs, docs.indexOf(doc)); let preview;
     if (doc) { const box = el('div', { class: 'cert-page' }); preview = el('div', { class: 'cert-preview' }, box, el('button', { type: 'button', class: 'cert-open', 'aria-label': `Open ${c.title} full size`, onclick: open })); lazyPreview(box, doc, { alt: `${c.title} certificate`, width: 420 }); }
-    else preview = el('div', { class: 'cert-preview none' }, el('span', {}, c.issuer || c.title));
+    else preview = el('div', { class: 'cert-preview none' }, el('img', { src: '/assets/brand/cp-monogram.svg', alt: '', width: 120, height: 61 }));
     return el('li', { class: 'cert-card' }, preview, el('div', { class: 'cert-body' }, el('h3', {}, c.title), el('p', { class: 'meta' }, [c.issuer, formatDate(c.issueDate)].filter(Boolean).join(' · ')), c.description && el('p', { class: 'desc' }, c.description),
       el('div', { class: 'actions' }, doc && el('button', { type: 'button', class: 'btn sm', onclick: open }, 'View certificate'), extLink('Verify', c.credentialUrl, 'btn sm'))));
   }));

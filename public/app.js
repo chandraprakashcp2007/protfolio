@@ -1,6 +1,7 @@
 import { $, el, api, extLink, safeUrl, downloadUrl, formatDate, formatRange, reducedMotion } from './js/util.js';
 import { initNeural } from './js/neural.js';
 import { initLlm } from './js/llm.js';
+import { initChip, skillBoard, skillGroupsFrom } from './js/chip.js';
 import { renderCertificates } from './js/carousel.js';
 import { lazyPreview, openViewer } from './js/viewer.js';
 
@@ -67,35 +68,30 @@ function projectCard(p) {
   }
   return card;
 }
-// The meter appears only when the owner's own wording maps to a level.
-function skillLevel(level) {
-  const pc = /^(\d{1,3})\s*%$/.exec(level || ''); if (pc) return Math.min(5, Math.max(1, Math.round(pc[1] / 20)));
-  return { beginner: 1, basic: 1, learning: 1, familiar: 2, elementary: 2, intermediate: 3, proficient: 4, advanced: 4, expert: 5 }[(level || '').trim().toLowerCase()] || 0;
-}
-function skillGroups(skills) {
-  const groups = Map.groupBy ? Map.groupBy(skills, s => s.category || 'Skills') : skills.reduce((m, s) => { const k = s.category || 'Skills'; m.set(k, [...(m.get(k) || []), s]); return m; }, new Map());
-  return [...groups].map(([name, items]) => el('div', { class: 'skill-group' }, el('h3', {}, name), el('ul', {}, items.map(s => { const n = skillLevel(s.level); return el('li', {}, el('span', { class: 'skill-name' }, s.name), s.level && el('span', { class: 'meta' }, s.level), n > 0 && el('span', { class: 'meter', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => el('i', { class: i < n ? 'on' : '' })))); }))));
-}
 function renderIntro(text) {
   const paras = String(text || '').split(/\n{2,}/).map(s => s.trim()).filter(Boolean).map(t => el('p', {}, t)); if (!paras.length) return;
-  $('introText').replaceChildren(...paras.slice(0, 2), ...(paras.length > 2 ? [el('details', {}, el('summary', {}, 'Read my full story'), ...paras.slice(2))] : []));
+  $('introText').replaceChildren(...paras.slice(0, 3), ...(paras.length > 3 ? [el('details', {}, el('summary', {}, 'Read my full story'), ...paras.slice(3))] : []));
 }
 let contactEmail = 'chandraprakashcp2007@gmail.com';
 export function renderPublic(c) {
   const name = (c.fullName || '').trim() || 'Chandra Prakash', words = name.split(/\s+/);
   document.querySelectorAll('[data-f]').forEach(e => { const v = c[e.dataset.f]; if (typeof v === 'string') { e.textContent = v; e.hidden = !v.trim(); } });
   $('heroName').textContent = words.join('\n').toUpperCase(); $('aboutName').textContent = $('footName').textContent = name; if (!intro.classList.contains('run')) introName(name);
-  const photo = safeUrl(c.photoUrl) ? c.photoUrl : 'assets/portrait.webp';
-  if ($('hp').getAttribute('src') !== photo) { $('hp').src = photo; ip.src = photo; ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
+  const photo = safeUrl(c.photoUrl) ? c.photoUrl : 'assets/portrait-hd.webp';
+  if ($('hp').getAttribute('src') !== photo) { $('hp').removeAttribute('srcset'); $('hp').src = photo; ip.src = photo; ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
   $('hp').alt = `Portrait of ${name}`;
   $('heroHeadline').textContent = c.headline || ''; $('heroHeadline').hidden = !c.headline;
   renderIntro(c.intro);
-  $('focusAreas').replaceChildren(...lines(c.focusAreas).map(l => { const i = l.indexOf(':'), items = l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean); return el('div', {}, i > 0 && el('dt', {}, l.slice(0, i)), items.map(x => el('dd', {}, x))); }));
+  // The owner's skills are shown as chips. Until some are published, the focus areas from the profile fill the same board, without levels.
+  const areas = lines(c.focusAreas).map(l => { const i = l.indexOf(':'); return [i > 0 ? l.slice(0, i) : 'Focus', l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean)]; }), hasSkills = c.skills?.length > 0;
+  $('focusAreas').replaceChildren(...(hasSkills ? areas.map(([name, items]) => el('div', {}, el('dt', {}, name), items.map(x => el('dd', {}, x)))) : [])); $('focusAreas').hidden = !hasSkills || !areas.length;
 
-  $('heroProjects').hidden = !showSection('projects', c.projects?.length > 0); $('projectsList').replaceChildren(...(c.projects || []).map(projectCard));
+  const hasProjects = showSection('projects', c.projects?.length > 0), repos = safeUrl(c.github) ? c.github.replace(/\/$/, '') + '?tab=repositories' : '';
+  // Without published projects the button leads to the GitHub repositories, so it never points at an empty section.
+  $('heroProjects').hidden = !hasProjects && !repos; $('heroProjects').href = hasProjects ? '#projects' : repos; $('projectsList').replaceChildren(...(c.projects || []).map(projectCard));
   if (showSection('certs', c.certificates?.length > 0)) renderCertificates(c.certificates);
   showSection('intern', c.internships?.length > 0); $('internshipsList').replaceChildren(...(c.internships || []).map(x => entry(x.role, x.company, formatRange(x.startDate, x.endDate), x.description, extLink('Organization', x.link, 'btn sm'))));
-  showSection('skills', c.skills?.length > 0); $('skillsList').replaceChildren(...skillGroups(c.skills || []));
+  const groups = hasSkills ? skillGroupsFrom(c.skills) : areas.map(([name, items]) => [name, items.map(x => ({ name: x }))]); showSection('skills', groups.length > 0); $('skillsList').replaceChildren(...skillBoard(groups));
   // Until education entries are added, show the degree already stated in the profile.
   const edu = c.education?.length ? c.education : c.institution ? [{ institution: c.institution, degree: 'Bachelor of Engineering', field: c.department }] : [];
   showSection('edu', edu.length > 0); $('educationList').replaceChildren(...edu.map(x => entry(x.institution, [x.degree, x.field].filter(Boolean).join(' · '), formatRange(x.startDate, x.endDate), x.description)));
@@ -114,7 +110,7 @@ export function renderPublic(c) {
   const social = [['GitHub', c.github], ['LinkedIn', c.linkedin], ...(c.socialLinks || []).map(s => [s.label, s.url])];
   if (safeUrl(c.website) && new URL(c.website).host !== location.host) social.splice(2, 0, ['Website', c.website]);
   $('soc').replaceChildren(...social.map(([label, url]) => extLink(label, url, 'soc')).filter(Boolean));
-  $('heroGithub').replaceChildren(...[extLink('GitHub', c.github)].filter(Boolean));
+  $('heroGithub').replaceChildren(...[hasProjects && extLink('GitHub', c.github)].filter(Boolean));
 }
 export const refreshPublic = () => api('/api/content').then(renderPublic);
 refreshPublic().catch(e => console.warn('Content could not be loaded:', e.message));
@@ -137,4 +133,5 @@ $('lk').onclick = async () => {
   try { (await import('./js/studio.js')).openStudio(refreshPublic); }
   catch (e) { console.error(e); $('lmsg').textContent = 'Owner Studio could not be loaded. Reload the page and try again.'; if (!$('dlg').open) $('dlg').showModal(); }
 };
-initNeural(); initLlm();
+initNeural(); initChip(); initLlm();
+new IntersectionObserver(es => $('home').classList.toggle('live', es[es.length - 1].isIntersecting)).observe($('home'));

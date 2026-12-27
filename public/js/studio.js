@@ -1,4 +1,5 @@
 import { $, el, api, readJson, ApiError, getCsrf, setCsrf, formatDate } from './util.js';
+import { SKILL_CATEGORIES } from './chip.js';
 import { showPreview, openViewer } from './viewer.js';
 
 const PDF = 'application/pdf', IMAGES = 'image/jpeg,image/png,image/webp,image/gif', DATE_HINT = 'For example 2026-03 or March 2026';
@@ -9,7 +10,7 @@ const SECTIONS = {
   projects: { label: 'Projects', one: 'project', fields: [['title', 'Title'], ['description', 'Description', 'textarea'], ['technologies', 'Technologies', 'text', 'Separate with commas'], ['link', 'Project link', 'url'], ['demo', 'Demo link', 'url'], ['repo', 'Source code link', 'url']], uploads: [{ url: 'thumbnail', label: 'Cover image', accept: IMAGES }, { url: 'images', label: 'More images', accept: IMAGES, multiple: true }] },
   certificates: { label: 'Certificates', one: 'certificate', uploads: [{ url: 'documentUrl', id: 'mediaId', label: 'Certificate file (PDF or image)', accept: PDF + ',' + IMAGES }], fields: [['title', 'Certificate title'], ['issuer', 'Issuer'], ['issueDate', 'Issue date', 'date'], ['credentialUrl', 'Credential link', 'url'], ['description', 'Notes', 'textarea']] },
   internships: { label: 'Internships', one: 'internship', fields: [['role', 'Role'], ['company', 'Company'], ['startDate', 'Start', 'text', DATE_HINT], ['endDate', 'End', 'text', DATE_HINT], ['description', 'Description', 'textarea'], ['link', 'Organization link', 'url']] },
-  skills: { label: 'Skills', one: 'skill', fields: [['name', 'Skill'], ['category', 'Category'], ['level', 'Level', 'text', 'Beginner, Familiar, Intermediate, Advanced or Expert also shows a meter.']] },
+  skills: { label: 'Skills', one: 'skill', fields: [['name', 'Skill'], ['category', 'Category', 'text', 'Pick a suggested category or type your own.', SKILL_CATEGORIES], ['level', 'Level', 'text', 'Beginner, Familiar, Intermediate, Advanced or Expert also shows a meter.']] },
   education: { label: 'Education', one: 'education entry', fields: [['institution', 'Institution'], ['degree', 'Degree'], ['field', 'Field of study'], ['startDate', 'Start', 'text', DATE_HINT], ['endDate', 'End', 'text', DATE_HINT], ['description', 'Description', 'textarea']] },
   achievements: { label: 'Achievements', one: 'achievement', fields: [['title', 'Title'], ['issuer', 'Issuer'], ['date', 'Date', 'text', DATE_HINT], ['description', 'Description', 'textarea'], ['link', 'Source link', 'url']] },
   resume: { label: 'Resume', kind: 'profile', uploads: [{ url: 'resumeUrl', id: 'resumeMediaId', label: 'Resume (PDF)', accept: PDF }], fields: [['resumeTitle', 'Title'], ['resumeUpdated', 'Last updated', 'date'], ['resumeSummary', 'Short summary', 'textarea']] },
@@ -76,13 +77,13 @@ const syncPublic = () => refreshPublic().catch(() => flash('Saved, but the page 
 function values() { const out = {}; for (const [k] of def().fields) out[k] = form.elements[k].value; for (const u of def().uploads || []) for (const k of [u.url, u.id].filter(Boolean)) out[k] = form.elements[k].value; return out; }
 function renderEditor() {
   const s = def(), item = editing, isProfile = s.kind === 'profile'; form.hidden = false;
-  const fields = s.fields.map(([key, label, type = 'text', hint]) => {
+  const fields = s.fields.map(([key, label, type = 'text', hint, options]) => {
     const id = 'edit_' + key, value = item[key] || '', props = { id, name: key };
     let control;
     if (type === 'textarea') control = el('textarea', { ...props, rows: key === 'intro' ? 10 : 4 });
     else control = el('input', { ...props, type: type === 'date' ? (!value || /^\d{4}-\d\d-\d\d$/.test(value) ? 'date' : 'text') : type === 'email' ? 'email' : 'text', inputmode: type === 'url' ? 'url' : undefined, placeholder: type === 'url' ? 'https://' : undefined, autocomplete: 'off', spellcheck: type === 'url' ? 'false' : undefined });
-    control.value = value; if (hint) control.setAttribute('aria-describedby', id + '_h');
-    return el('div', { class: 'field' }, el('label', { for: id }, label), control, hint && el('small', { id: id + '_h' }, hint));
+    control.value = value; if (hint) control.setAttribute('aria-describedby', id + '_h'); if (options) control.setAttribute('list', id + '_l');
+    return el('div', { class: 'field' }, el('label', { for: id }, label), control, hint && el('small', { id: id + '_h' }, hint), options && el('datalist', { id: id + '_l' }, options.map(o => el('option', { value: o }))));
   });
   const uploads = (s.uploads || []).map(u => uploadField(u, item)), buttons = isProfile || !item.published
     ? [button('Publish', () => save(true), 'btn p'), button('Save draft', () => save(false), 'btn')] : [button('Save and publish', () => save(true), 'btn p'), button('Move to drafts', () => save(false), 'btn')];

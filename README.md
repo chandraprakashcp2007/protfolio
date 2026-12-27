@@ -12,7 +12,10 @@ A cinematic red-and-black portfolio with a responsive Owner Studio CMS. Node.js 
 - Links are validated on the server (`lib/validation.js`): `github.com/me` becomes `https://github.com/me`; `javascript:`, `http:` and malformed addresses are refused with a message next to the field.
 - Certificate carousel and resume section with real PDF/image previews (self-hosted pdf.js in `public/vendor/pdfjs`), full-size viewer and downloads.
 - Contact form delivered through Resend, with validation, a honeypot and a limit of 5 messages per hour per connection.
-- Interactive neural network and a walkthrough of how an LLM works. Both are illustrations; no AI service is called.
+- CP brand assets in `public/assets/brand` (`cp-mark-*.webp` for dark backgrounds, `cp-monogram.svg` for any size or background), `public/favicon.svg`; the untouched source is `originals/cp-logo-original.png`.
+- `public/assets/portrait-hd.webp` is cut out again from `originals/original-photo.jpeg`; the earlier `portrait.webp` had lost part of the shoulder, collar and sleeve.
+- Skills are drawn as IC packages, grouped by category. Until skills are published, the profile focus areas fill the board without levels.
+- Interactive processor floorplan, neural network and a walkthrough of how an LLM works. These are illustrations; no AI service is called.
 - Uploads are server-controlled. PDFs (15 MB max) and JPEG/PNG/WebP/GIF images (8 MB max) are type/signature checked.
 - Supabase mode stores collections and media metadata in the `portfolio` schema and file objects in the public-read `portfolio-public` bucket. The service-role key stays on the server. Local mode uses `data/content.json` and `data/uploads/`.
 
