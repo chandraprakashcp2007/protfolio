@@ -36,12 +36,20 @@ export async function readJson(status, contentType, text) {
 let csrf = null;
 export const setCsrf = t => { csrf = t; };
 export const getCsrf = () => csrf;
+// Reading is safe to repeat, so a read that gets no answer in time is tried again on its own. Writes are never repeated:
+// the first one may have been saved. Uploads have their own progress and do not pass through here.
+const READ_TRIES = [6000, 9000, 15000], WRITE_LIMIT = 45000;
 export async function api(url, method = 'GET', body) {
-  let r;
+  if (method !== 'GET') return request(url, method, body, WRITE_LIMIT);
+  for (let i = 0; ; i++) try { return await request(url, method, undefined, READ_TRIES[i]); } catch (e) { if (e.status !== 0 || i === READ_TRIES.length - 1) throw e; }
+}
+async function request(url, method, body, limit) {
+  let r, text; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), limit);
   try {
-    r = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store', headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
-  } catch { throw new ApiError('Cannot reach the server. Check your internet connection and try again.'); }
-  return readJson(r.status, r.headers.get('content-type'), await r.text());
+    r = await fetch(url, { method, signal: stop.signal, credentials: 'same-origin', cache: 'no-store', headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    text = await r.text();
+  } catch { throw new ApiError(!stop.signal.aborted ? 'Cannot reach the server. Check your internet connection and try again.' : method === 'GET' ? 'The server did not answer in time. Please try again.' : 'The server did not answer in time, so it is not confirmed that this was saved. Check before trying again.'); } finally { clearTimeout(timer); }
+  return readJson(r.status, r.headers.get('content-type'), text);
 }
 // "2026-03-01" -> "1 March 2026", "2026-03" -> "March 2026"; anything else is shown as written.
 export function formatDate(v) {
