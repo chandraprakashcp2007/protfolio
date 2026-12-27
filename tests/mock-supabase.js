@@ -1,11 +1,12 @@
 'use strict';
 // Minimal in-memory PostgREST stand-in used ONLY by tests. It enforces the same headers the real service needs.
 const http = require('http');
-const PK = { owner_site_content: 'id', owner_sessions: 'id', owner_login_attempts: 'ip', owner_portfolio_items: 'id', owner_media_assets: 'id' };
-module.exports = function start(port, key) {
+const PK = { owner_site_content: 'id', owner_sessions: 'id', owner_login_attempts: 'ip', owner_portfolio_items: 'id', owner_media_assets: 'id', owner_messages: 'id' };
+module.exports = function start(port, key, { messagesTable = false } = {}) {
   const T = { owner_site_content: new Map(), owner_sessions: new Map(), owner_login_attempts: new Map() };
   T.owner_portfolio_items = new Map(); T.owner_media_assets = new Map();
-  const objects = new Map();
+  if (messagesTable) T.owner_messages = new Map();
+  const objects = new Map(), buckets = new Set();
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), t = u.pathname.replace('/rest/v1/', '');
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(o === undefined ? '' : JSON.stringify(o)); };
@@ -23,6 +24,13 @@ module.exports = function start(port, key) {
       }
       return send(400, { message: 'bad token' });
     }
+    const authed = req.headers.apikey === key && req.headers.authorization === 'Bearer ' + key, withJson = fn => { let d = ''; req.on('data', c => d += c); req.on('end', () => fn(JSON.parse(d))); };
+    if (u.pathname === '/storage/v1/bucket' && req.method === 'POST') return authed ? withJson(b => { if (buckets.has(b.id)) return send(409, {}); srv.lastBucket = b; buckets.add(b.id); send(200, { name: b.id }); }) : send(401, {});
+    if (u.pathname === '/storage/v1/bucket/portfolio-private') return authed ? (buckets.has('portfolio-private') ? send(200, {}) : send(400, { statusCode: '404', message: 'Bucket not found' })) : send(401, {});
+    if (u.pathname === '/storage/v1/object/list/portfolio-private') return authed ? withJson(b => { const pre = `portfolio-private/${b.prefix}/`; send(200, [...objects.keys()].filter(k => k.startsWith(pre) && k.includes(b.search || '')).map(k => ({ name: k.slice(pre.length) }))); }) : send(401, {});
+    if (u.pathname === '/storage/v1/object/move') return authed ? withJson(b => { const f = b.bucketId + '/' + b.sourceKey; if (!objects.has(f)) return send(404, {}); objects.set(b.bucketId + '/' + b.destinationKey, objects.get(f)); objects.delete(f); send(200, {}); }) : send(401, {});
+    if (u.pathname.startsWith('/storage/v1/object/portfolio-private/') && (!authed || !buckets.has('portfolio-private'))) return send(authed ? 404 : 401, {});
+    if (u.pathname.startsWith('/storage/v1/object/public/portfolio-private/')) return send(404, {});
     if (u.pathname.startsWith('/storage/v1/object/')) {
       let path = decodeURIComponent(u.pathname.slice('/storage/v1/object/'.length));
       if (path.startsWith('public/')) path = path.slice('public/'.length);
@@ -56,6 +64,7 @@ module.exports = function start(port, key) {
         return send(200, rows);
       }
       if (req.method === 'POST') { for (const r of [JSON.parse(d)].flat()) T[t].set(String(r[pk]), r); return send(201); }
+      if (req.method === 'PATCH') { const r = T[t].get(key_); if (r) Object.assign(r, JSON.parse(d)); return send(204); }
       if (req.method === 'DELETE') { if (key_ !== null) T[t].delete(key_); return send(204); }
       send(405);
     });

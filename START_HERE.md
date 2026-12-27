@@ -14,6 +14,7 @@ Uploads accept PDF, JPEG, PNG, WebP, or GIF. PDFs are limited to 15 MB; images t
 2. Open the Supabase project's **SQL Editor** and run these files, in order:
    - `supabase/migrations/001_portfolio_owner_tables.sql` (if not already applied)
    - `supabase/migrations/002_portfolio_cms.sql`
+   - `supabase/migrations/003_portfolio_messages.sql` (contact inbox table; optional, additive, can be applied at any time)
 3. In **Project Settings → API → Exposed schemas**, add `portfolio`. Save the change.
 4. In your hosting provider's server-side environment settings, set:
    - `SUPABASE_URL` — the project URL
@@ -34,7 +35,7 @@ The service-role key is used only by the Node server. Do not put it in `public/`
    - `CONTACT_FROM_EMAIL` — optional, for example `Portfolio <contact@yourdomain.com>`; needs a domain verified in Resend
 3. Redeploy. `/api/health` then reports `"emailConfigured": true`. Send yourself a test message.
 
-Without a verified domain, messages are sent from `onboarding@resend.dev`, which Resend delivers only to the email address of your Resend account. No extra database migration is needed.
+Without a verified domain, messages are sent from `onboarding@resend.dev`, which Resend delivers only to the email address of your Resend account. Each alert has the subject `NEW PORTFOLIO MESSAGE — CP` and a link that opens your inbox. The inbox works without any of this.
 
 ## Local development
 

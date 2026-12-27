@@ -4,6 +4,8 @@ import { initLlm } from './js/llm.js';
 import { initChip, skillBoard, skillGroupsFrom } from './js/chip.js';
 import { renderCertificates } from './js/carousel.js';
 import { lazyPreview, openViewer } from './js/viewer.js';
+import { lines, entry, emptyState, projectCard, internshipEntry, awardCard, linkList, linkCard } from './js/sections.js';
+import { startWatch, wasSignedIn } from './js/unread.js';
 
 /* ---------- Introduction ---------- */
 const intro = $('intro'), cv = $('pt'), cx = cv.getContext('2d'), ip = $('ip');
@@ -38,36 +40,23 @@ if (!reducedMotion.matches) addEventListener('pointermove', e => {
 
 /* ---------- Navigation ---------- */
 const nav = $('nav'), links = [...document.querySelectorAll('#navLinks a')], menu = $('menu');
-addEventListener('scroll', () => nav.classList.toggle('s', scrollY > 40), { passive: true });
+let ticking = false;
+const onScroll = () => { ticking = false; nav.classList.toggle('s', scrollY > 40); $('toTop').classList.toggle('show', scrollY > 900); $('progress').style.transform = `scaleX(${scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)})`; };
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 const toggleMenu = open => { nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); };
 menu.onclick = () => toggleMenu(!nav.classList.contains('open'));
 $('navLinks').onclick = () => toggleMenu(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { toggleMenu(false); menu.focus(); } });
 document.addEventListener('click', e => { if (!nav.contains(e.target)) toggleMenu(false); });
-const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.target.id) document.querySelectorAll('#navLinks a,#dots a').forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
 document.querySelectorAll('main > *').forEach(s => spy.observe(s));
 // Sections without published content are left out, together with their menu entry.
 function showSection(id, visible) { $(id).hidden = !visible; const a = links.find(x => x.hash === '#' + id); if (a) a.hidden = !visible; return visible; }
+const buildDots = () => $('dots').replaceChildren(...links.filter(a => !a.hidden).map(a => el('a', { href: a.hash, tabindex: '-1', class: a.classList.contains('on') ? 'on' : '' }, el('span', {}, a.textContent))));
 const reveal = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
 document.querySelectorAll('section.c').forEach(s => reveal.observe(s));
 
 /* ---------- Public content ---------- */
-const lines = v => String(v || '').split('\n').map(s => s.trim()).filter(Boolean);
-const actions = (...items) => { const a = items.filter(Boolean); return a.length ? el('div', { class: 'actions' }, a) : null; };
-const entry = (title, sub, when, text, link) => el('li', {}, when && el('p', { class: 'when' }, when), el('div', { class: 'entry' }, el('h3', {}, title), sub && el('p', { class: 'meta' }, sub), text && el('p', { class: 'desc' }, text), actions(link)));
-
-function projectCard(p) {
-  const images = [p.thumbnail, ...lines(p.images)].filter((u, i, all) => safeUrl(u) && all.indexOf(u) === i), docs = images.map((url, i) => ({ url, title: p.title, meta: images.length > 1 ? `Image ${i + 1}` : '' }));
-  const card = el('article', { class: 'project' },
-    images.length > 0 && el('button', { type: 'button', class: 'shot', 'aria-label': `Open images of ${p.title}`, onclick: () => openViewer(docs, 0) }, el('img', { src: images[0], alt: '', loading: 'lazy' }), images.length > 1 && el('span', { class: 'shots' }, `${images.length} images`)),
-    el('div', { class: 'project-body' }, el('h3', {}, p.title), p.description && el('p', { class: 'desc' }, p.description), p.technologies && el('ul', { class: 'tags', 'aria-label': 'Technologies' }, p.technologies.split(/[,\n]/).map(s => s.trim()).filter(Boolean).map(t => el('li', {}, t))),
-      actions(extLink('Open project', p.link, 'btn p sm'), extLink('Demo', p.demo, 'btn sm'), extLink('Source code', p.repo, 'btn sm'))));
-  if (matchMedia('(hover: hover)').matches && !reducedMotion.matches) {
-    card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); card.style.setProperty('--rx', `${(.5 - (e.clientY - r.top) / r.height) * 5}deg`); card.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - .5) * 5}deg`); });
-    card.addEventListener('pointerleave', () => { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
-  }
-  return card;
-}
 function renderIntro(text) {
   const paras = String(text || '').split(/\n{2,}/).map(s => s.trim()).filter(Boolean).map(t => el('p', {}, t)); if (!paras.length) return;
   $('introText').replaceChildren(...paras.slice(0, 3), ...(paras.length > 3 ? [el('details', {}, el('summary', {}, 'Read my full story'), ...paras.slice(3))] : []));
@@ -78,7 +67,7 @@ export function renderPublic(c) {
   document.querySelectorAll('[data-f]').forEach(e => { const v = c[e.dataset.f]; if (typeof v === 'string') { e.textContent = v; e.hidden = !v.trim(); } });
   $('heroName').textContent = words.join('\n').toUpperCase(); $('aboutName').textContent = $('footName').textContent = name; if (!intro.classList.contains('run')) introName(name);
   const photo = safeUrl(c.photoUrl) ? c.photoUrl : 'assets/portrait-hd.webp';
-  if ($('hp').getAttribute('src') !== photo) { $('hp').removeAttribute('srcset'); $('hp').src = photo; ip.src = photo; ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
+  if ($('hp').getAttribute('src') !== photo) { $('hp').removeAttribute('srcset'); $('hp').src = photo; ip.src = photo; $('hp').classList.toggle('custom', photo !== 'assets/portrait-hd.webp'); ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
   $('hp').alt = `Portrait of ${name}`;
   $('heroHeadline').textContent = c.headline || ''; $('heroHeadline').hidden = !c.headline;
   renderIntro(c.intro);
@@ -86,52 +75,77 @@ export function renderPublic(c) {
   const areas = lines(c.focusAreas).map(l => { const i = l.indexOf(':'); return [i > 0 ? l.slice(0, i) : 'Focus', l.slice(i + 1).split(',').map(s => s.trim()).filter(Boolean)]; }), hasSkills = c.skills?.length > 0;
   $('focusAreas').replaceChildren(...(hasSkills ? areas.map(([name, items]) => el('div', {}, el('dt', {}, name), items.map(x => el('dd', {}, x)))) : [])); $('focusAreas').hidden = !hasSkills || !areas.length;
 
-  const hasProjects = showSection('projects', c.projects?.length > 0), repos = safeUrl(c.github) ? c.github.replace(/\/$/, '') + '?tab=repositories' : '';
-  // Without published projects the button leads to the GitHub repositories, so it never points at an empty section.
-  $('heroProjects').hidden = !hasProjects && !repos; $('heroProjects').href = hasProjects ? '#projects' : repos; $('projectsList').replaceChildren(...(c.projects || []).map(projectCard));
-  if (showSection('certs', c.certificates?.length > 0)) renderCertificates(c.certificates);
-  showSection('intern', c.internships?.length > 0); $('internshipsList').replaceChildren(...(c.internships || []).map(x => entry(x.role, x.company, formatRange(x.startDate, x.endDate), x.description, extLink('Organization', x.link, 'btn sm'))));
-  const groups = hasSkills ? skillGroupsFrom(c.skills) : areas.map(([name, items]) => [name, items.map(x => ({ name: x }))]); showSection('skills', groups.length > 0); $('skillsList').replaceChildren(...skillBoard(groups));
+  // One damaged record must not take the rest of the page down with it.
+  const part = (id, fn) => { try { fn(); } catch (e) { console.error(`Section "${id}" could not be shown:`, e); const s = $(id); s.querySelector('.part-error')?.remove(); s.append(el('p', { class: 'part-error preview-note', role: 'alert' }, 'This section could not be shown. Please reload the page.')); } };
+  // Fills a list, or shows the empty state in its place.
+  const fill = (id, nodes, empty) => { const list = $(id); let slot = $(id + 'Empty'); if (!slot) { slot = el('div', { id: id + 'Empty' }); list.after(slot); } list.hidden = !nodes.length; slot.hidden = !!nodes.length; list.replaceChildren(...nodes); slot.replaceChildren(...(nodes.length ? [] : [empty])); };
+  const links = linkList(c), git = links.find(l => l.name === 'github')?.url;
+  document.querySelectorAll('.part-error').forEach(e => e.remove());
+  part('projects', () => fill('projectsList', [...(c.projects || [])].sort((a, b) => !!b.featured - !!a.featured).map(projectCard), emptyState('project', 'No projects published yet', 'Finished builds will appear here with their images, tech stack and source code.', extLink('Browse my GitHub', git, 'btn sm'))));
+  part('certs', () => { const certs = c.certificates || []; fill('certificatesList', certs.map(() => ''), emptyState('certificate', 'No certificates published yet', 'Each certificate will open full size here, with its credential ID and a link to verify it.')); renderCertificates(certs); });
+  part('intern', () => fill('internshipsList', (c.internships || []).map(internshipEntry), emptyState('internship', 'No internships published yet', 'Roles, dates and the skills used in each one will be listed here.')));
+  part('skills', () => { const groups = hasSkills ? skillGroupsFrom(c.skills) : areas.map(([name, items]) => [name, items.map(x => ({ name: x }))]); showSection('skills', groups.length > 0); $('skillsList').replaceChildren(...skillBoard(groups)); });
   // Until education entries are added, show the degree already stated in the profile.
-  const edu = c.education?.length ? c.education : c.institution ? [{ institution: c.institution, degree: 'Bachelor of Engineering', field: c.department }] : [];
-  showSection('edu', edu.length > 0); $('educationList').replaceChildren(...edu.map(x => entry(x.institution, [x.degree, x.field].filter(Boolean).join(' · '), formatRange(x.startDate, x.endDate), x.description)));
-  showSection('achievements', c.achievements?.length > 0); $('achievementsList').replaceChildren(...(c.achievements || []).map(x => entry(x.title, x.issuer, formatDate(x.date), x.description, extLink('More details', x.link, 'btn sm'))));
-
-  const resume = c.resume && safeUrl(c.resume.url) ? c.resume : null; showSection('resume', !!resume); $('resumeButton').hidden = !resume;
-  if (resume) {
+  part('edu', () => { const edu = c.education?.length ? c.education : c.institution ? [{ institution: c.institution, degree: 'Bachelor of Engineering', field: c.department }] : []; showSection('edu', edu.length > 0); $('educationList').replaceChildren(...edu.map(x => entry(x.institution, [x.degree, x.field].filter(Boolean).join(' · '), formatRange(x.startDate, x.endDate), x.description))); });
+  part('achievements', () => { showSection('achievements', c.achievements?.length > 0); $('achievementsList').replaceChildren(...(c.achievements || []).map(awardCard)); });
+  part('resume', () => {
+    const resume = c.resume && safeUrl(c.resume.url) ? c.resume : null, box = $('resumePreview'); $('resumeButton').hidden = !resume; box.classList.toggle('none', !resume); box.previewToken = null;
+    if (!resume) { $('resumeTitle').textContent = $('resumeMeta').textContent = $('resumeSummary').textContent = ''; $('resumeActions').replaceChildren(); return box.replaceChildren(emptyState('resume', 'No resume published yet', 'The PDF will be readable here and ready to download.', el('a', { class: 'btn sm', href: '#contact' }, 'Ask for a copy'))); }
     const doc = { url: resume.url, mimeType: resume.mimeType || 'application/pdf', title: c.resumeTitle || `${name} — Resume`, meta: c.resumeUpdated ? `Updated ${formatDate(c.resumeUpdated)}` : '' };
     $('resumeTitle').textContent = doc.title; $('resumeMeta').textContent = doc.meta; $('resumeSummary').textContent = c.resumeSummary || '';
     $('resumeActions').replaceChildren(el('a', { class: 'btn p', href: downloadUrl(resume.url), download: '' }, 'Download PDF'), el('button', { type: 'button', class: 'btn', onclick: () => openViewer([doc]) }, 'Preview'));
-    lazyPreview($('resumePreview'), doc, { alt: doc.title, width: 640 });
-  }
+    lazyPreview(box, doc, { alt: doc.title, width: 640 });
+  });
+  part('links', () => { $('linksList').replaceChildren(...links.map(linkCard)); $('soc').replaceChildren(...links.map(l => extLink(l.label, l.url, 'soc')).filter(Boolean)); $('heroGithub').replaceChildren(...[extLink('GitHub', git)].filter(Boolean)); });
+  const words2 = (id, v) => { if (typeof v === 'string') { $(id).textContent = v; $(id).hidden = !v; } };
+  words2('heroTag', c.tagline); words2('contactHeading', c.contactHeading); words2('contactText', c.contactText); words2('footRole', c.footerRole);
+  if (typeof c.heroFocus === 'string') { const f = c.heroFocus.split(',').map(x => x.trim()).filter(Boolean); $('heroFocus').hidden = !f.length; $('heroFocus').replaceChildren(...f.map(x => el('li', {}, x))); }
+  if (typeof c.footerTagline === 'string') { const i = c.footerTagline.lastIndexOf(' ') + 1; $('footTag').hidden = !c.footerTagline; $('footTag').replaceChildren(c.footerTagline.slice(0, i), el('b', {}, c.footerTagline.slice(i))); }
   if (typeof c.email === 'string') contactEmail = c.email;
   const contact = [['Email', contactEmail && el('a', { href: 'mailto:' + contactEmail }, contactEmail)], ['Phone', c.phone && el('a', { href: 'tel:' + c.phone.replace(/[^\d+]/g, '') }, c.phone)], ['Location', c.location]];
   $('contactList').replaceChildren(...contact.filter(([, v]) => v).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
-  const social = [['GitHub', c.github], ['LinkedIn', c.linkedin], ...(c.socialLinks || []).map(s => [s.label, s.url])];
-  if (safeUrl(c.website) && new URL(c.website).host !== location.host) social.splice(2, 0, ['Website', c.website]);
-  $('soc').replaceChildren(...social.map(([label, url]) => extLink(label, url, 'soc')).filter(Boolean));
-  $('heroGithub').replaceChildren(...[hasProjects && extLink('GitHub', c.github)].filter(Boolean));
+  buildDots();
 }
-export const refreshPublic = () => api('/api/content').then(renderPublic);
-refreshPublic().catch(e => console.warn('Content could not be loaded:', e.message));
+export const refreshPublic = () => api('/api/content').then(c => { renderPublic(c); $('loadNote').hidden = true; });
+const firstLoad = () => refreshPublic().catch(e => { console.warn('Content could not be loaded:', e.message); $('loadNote').hidden = false; });
+$('loadRetry').onclick = firstLoad; firstLoad();
 
 /* ---------- Contact ---------- */
 $('cf').onsubmit = async e => {
   e.preventDefault(); const form = e.target, status = $('cfStatus'), button = $('cfSend'), data = Object.fromEntries(new FormData(form));
-  const say = (text, kind, mail) => { status.className = 'form-status ' + kind; status.replaceChildren(text, ...(mail && contactEmail ? [' ', el('a', { href: `mailto:${contactEmail}?subject=${encodeURIComponent('Portfolio message from ' + data.name)}&body=${encodeURIComponent(data.message)}` }, 'Open in your email app')] : [])); };
+  const say = (text, kind, mail) => { status.className = 'form-status ' + kind; status.replaceChildren(text, ...(mail && contactEmail ? [' ', el('a', { href: `mailto:${contactEmail}?subject=${encodeURIComponent(data.subject || 'Portfolio message from ' + data.name)}&body=${encodeURIComponent(data.message)}` }, 'Open in your email app')] : [])); };
   form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid'));
   const bad = [...form.elements].find(i => i.willValidate && !i.checkValidity());
   if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); return say(bad.name === 'email' && bad.value ? 'Enter a valid email address.' : `Please fill in your ${bad.name}.`, 'error'); }
-  button.disabled = true; say('Sending…', '');
+  button.disabled = true; button.classList.add('busy'); say('Sending…', '');
   try { await api('/api/contact', 'POST', data); form.reset(); say('Message sent. Thank you, I will reply by email.', 'ok'); }
   catch (x) { const f = x.field && form.elements[x.field]; if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); } say(x.message, 'error', !x.field); }
-  finally { button.disabled = false; }
+  finally { button.disabled = false; button.classList.remove('busy'); }
 };
 
 /* ---------- Owner Studio (loaded on demand) ---------- */
-$('lk').onclick = async () => {
-  try { (await import('./js/studio.js')).openStudio(refreshPublic); }
+async function studio(section) {
+  $('lk').classList.add('open');
+  try { await (await import('./js/studio.js')).openStudio({ refresh: refreshPublic, render: renderPublic, section, openInbox: () => studio('inbox') }); }
   catch (e) { console.error(e); $('lmsg').textContent = 'Owner Studio could not be loaded. Reload the page and try again.'; if (!$('dlg').open) $('dlg').showModal(); }
-};
+}
+$('lk').onclick = () => studio(); $('dlg').addEventListener('close', () => $('lk').classList.remove('open'));
+$('lfLock').append($('lk').querySelector('svg').cloneNode(true));
+// The link in the notification email ends in #inbox.
+const fromEmail = () => { if (location.hash === '#inbox') { end(); history.replaceState(null, '', location.pathname); studio('inbox'); } };
+fromEmail(); addEventListener('hashchange', fromEmail);
+if (wasSignedIn()) startWatch(() => studio('inbox'));
+
+/* ---------- Page details ---------- */
+$('toTop').onclick = () => scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+document.querySelectorAll('section.c').forEach((s, i) => s.append(el('span', { class: 'ref', 'aria-hidden': 'true' }, 'U' + (i + 1))));
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const ring = reducedMotion.matches ? null : el('div', { id: 'ring', 'aria-hidden': 'true' }); if (ring) document.body.append(ring);
+  addEventListener('pointermove', e => {
+    const card = e.target.closest?.('.glow'); if (card) { const r = card.getBoundingClientRect(); card.style.setProperty('--mx', `${e.clientX - r.left}px`); card.style.setProperty('--my', `${e.clientY - r.top}px`); }
+    if (ring) { ring.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; ring.className = e.target.closest?.('a,button,summary,.glow') ? 'on hit' : 'on'; }
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { if (ring) ring.className = ''; });
+}
 initNeural(); initChip(); initLlm();
 new IntersectionObserver(es => $('home').classList.toggle('live', es[es.length - 1].isIntersecting)).observe($('home'));

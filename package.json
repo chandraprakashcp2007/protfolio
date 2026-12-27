@@ -8,9 +8,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/auth.test.js tests/supabase.test.js tests/validation.test.js tests/vercel.test.js",
+    "test": "node --test tests/auth.test.js tests/supabase.test.js tests/validation.test.js tests/vercel.test.js tests/messages.test.js",
     "hash": "node scripts/hash-password.js",
-    "test:e2e": "node --test tests/e2e-owner.test.js tests/e2e-visitor.test.js"
+    "test:e2e": "node --test --test-concurrency=2 tests/e2e-owner.test.js tests/e2e-visitor.test.js tests/e2e-brand.test.js"
   },
   "license": "UNLICENSED",
   "devDependencies": {

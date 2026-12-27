@@ -28,7 +28,7 @@ export function renderCertificates(certs) {
     const doc = docs.find(d => d.id === c.id), open = () => openViewer(docs, docs.indexOf(doc)); let preview;
     if (doc) { const box = el('div', { class: 'cert-page' }); preview = el('div', { class: 'cert-preview' }, box, el('button', { type: 'button', class: 'cert-open', 'aria-label': `Open ${c.title} full size`, onclick: open })); lazyPreview(box, doc, { alt: `${c.title} certificate`, width: 420 }); }
     else preview = el('div', { class: 'cert-preview none' }, el('img', { src: '/assets/brand/cp-monogram.svg', alt: '', width: 120, height: 61 }));
-    return el('li', { class: 'cert-card' }, preview, el('div', { class: 'cert-body' }, el('h3', {}, c.title), el('p', { class: 'meta' }, [c.issuer, formatDate(c.issueDate)].filter(Boolean).join(' · ')), c.description && el('p', { class: 'desc' }, c.description),
+    return el('li', { class: 'cert-card glow' }, preview, el('div', { class: 'cert-body' }, el('h3', {}, c.title), el('p', { class: 'meta' }, [c.issuer, formatDate(c.issueDate)].filter(Boolean).join(' · ')), c.credentialId && el('p', { class: 'cred' }, 'Credential ID ', el('b', {}, c.credentialId)), c.description && el('p', { class: 'desc' }, c.description),
       el('div', { class: 'actions' }, doc && el('button', { type: 'button', class: 'btn sm', onclick: open }, 'View certificate'), extLink('Verify', c.credentialUrl, 'btn sm'))));
   }));
   track.scrollLeft = 0; schedule();
