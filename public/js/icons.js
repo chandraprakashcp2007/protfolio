@@ -18,6 +18,7 @@ const PATHS = {
  "website": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm7.9 7h-3.1a16 16 0 0 0-1.5-4.200A9 9 0 0 1 19.900 8ZM12 3.100c.8 1 1.900 2.700 2.600 4.900H9.400c.7-2.200 1.800-3.900 2.600-4.900ZM3.300 14a9 9 0 0 1 0-4h3.600a20 20 0 0 0 0 4H3.300Zm.8 2h3.100c.4 1.600.900 3 1.500 4.200A9 9 0 0 1 4.100 16Zm3.100-8H4.100a9 9 0 0 1 4.600-4.200A16 16 0 0 0 7.200 8ZM12 20.900c-.8-1-1.900-2.700-2.600-4.900h5.200c-.7 2.200-1.800 3.900-2.600 4.900Zm3-6.900H9a17 17 0 0 1 0-4h6a17 17 0 0 1 0 4Zm.300 6.200c.6-1.200 1.100-2.600 1.500-4.200h3.100a9 9 0 0 1-4.600 4.200ZM17.100 14a20 20 0 0 0 0-4h3.600a9 9 0 0 1 0 4h-3.600Z"
 };
 const HOSTS = { "linkedin.com": "linkedin", "github.com": "github", "leetcode.com": "leetcode", "geeksforgeeks.org": "geeksforgeeks", "kaggle.com": "kaggle", "hackerrank.com": "hackerrank", "codechef.com": "codechef", "codeforces.com": "codeforces", "gitlab.com": "gitlab", "medium.com": "medium", "stackoverflow.com": "stackoverflow", "huggingface.co": "huggingface", "youtube.com": "youtube", "instagram.com": "instagram", "x.com": "x", "twitter.com": "x" };
+export const iconNames = Object.keys(PATHS);
 export function platformOf(url) { try { const h = new URL(url).hostname; return Object.entries(HOSTS).find(([d]) => h === d || h.endsWith("." + d))?.[1] || "website"; } catch { return "website"; } }
 export function icon(name, size = 28) {
   const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");

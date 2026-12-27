@@ -15,11 +15,11 @@ test('every section exists before any content is added, without fake downloads',
   assert.deepEqual((await v.locator('.link-card strong').allTextContents()).sort(), ['GeeksforGeeks', 'GitHub', 'LeetCode', 'LinkedIn', 'Personal website']); assert.deepEqual(v.problems, []); await v.context().close();
 });
 test('a message reaches the inbox even when email fails; read, archive, delete', async () => {
-  env.state.failMail = true; const v = await openPage(env); for (const [f, t] of [['Name', 'Asha'], ['Email', 'asha@example.com'], ['Subject', 'Internship'], ['Message', 'We liked your work <b>a lot</b>']]) await v.fill('#cf' + f, t); await v.click('#cfSend'); await v.waitForSelector('#cfStatus.ok'); env.state.failMail = false; await v.context().close();
+  env.state.failMail = true; const v = await openPage(env); for (const [f, t] of [['Name', 'Asha'], ['Email', 'asha@example.com'], ['Subject', 'Internship'], ['Message', 'We liked your work <b>a lot</b>']]) await v.fill('#cf' + f, t); await v.click('#cfSend'); await v.waitForSelector('#cfDone:not([hidden])'); env.state.failMail = false; await v.context().close();
   p = await openPage(env); await login(p); await p.waitForSelector('.message.new'); await p.waitForFunction(() => document.getElementById('lkBadge').textContent === '1'); assert.match(await p.title(), /^\(1\)/);
   await p.click('.message-head'); await p.waitForSelector('.message-text'); assert.equal(await p.textContent('.message-text'), 'We liked your work <b>a lot</b>'); assert.match(await p.getAttribute('.message-body a', 'href'), /^mailto:asha@example\.com\?subject=Re%3A%20Internship/); await p.waitForFunction(() => document.getElementById('lkBadge').hidden);
   await p.click('text=Mark as unread'); await p.waitForSelector('.message.new'); await p.click('.message-head'); await p.waitForSelector('.message:not(.new)'); await p.click('.message-body >> text=Archive'); await msg(/Archived/); assert.equal(await p.locator('.message').count(), 0);
-  await p.click('.inbox-tabs >> text=Archived'); await p.click('.message-head'); await p.click('.message-body >> text=Delete'); await msg(/deleted/); assert.equal(await p.locator('.message').count(), 0);
+  await open('Inbox'); await p.click('.inbox-tabs >> text=Archived'); await p.click('.message-head'); await p.click('.message-body >> text=Delete'); await msg(/deleted/); assert.equal(await p.locator('.message').count(), 0);
 });
 test('links: standard places, custom links, activate and unpublish', async () => {
   await open('Professional links'); await p.click('text=Add LeetCode'); await p.fill('#edit_url', 'leetcode.com/u/me'); await publish(); await p.click('#studioAdd'); await p.fill('#edit_label', 'My blog'); await p.fill('#edit_url', 'blog.example.com'); await publish();

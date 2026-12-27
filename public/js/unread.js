@@ -11,13 +11,13 @@ export const unreadCount = () => count || 0;
 export const onUnread = fn => listeners.add(fn);
 export function setUnread(n, openInbox) {
   if (openInbox && count !== null && n > count) toast(n - count === 1 ? 'New message in your inbox' : `${n - count} new messages in your inbox`, ['Open inbox', openInbox]);
-  count = n; const b = $('lkBadge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); document.title = n ? `(${n}) ${title}` : title;
+  count = n; const b = $('lkBadge'); b.hidden = !n; $('lk').classList.toggle('unread', !!n); b.textContent = n > 99 ? '99+' : String(n || ''); document.title = n ? `(${n}) ${title}` : title;
   $('lk').setAttribute('aria-label', n ? `Owner Studio, ${n} unread ${n === 1 ? 'message' : 'messages'}` : 'Owner login'); listeners.forEach(fn => fn(n));
 }
-export function stopWatch() { clearInterval(timer); timer = 0; flag(false); count = null; setUnread(0); count = null; }
+export function stopWatch() { $('lk').classList.remove('authed'); clearInterval(timer); timer = 0; flag(false); count = null; setUnread(0); count = null; }
 export function startWatch(openInbox) {
-  if (timer) return; flag(true);
+  if (timer) return; flag(true); $('lk').classList.add('authed');
   const check = async () => { if (document.hidden) return; try { setUnread((await api('/api/messages/unread')).unread, openInbox); } catch (e) { if (e.status === 401) stopWatch(); else console.warn('Unread count unavailable:', e.message); } };
-  timer = setInterval(check, 60000); document.addEventListener('visibilitychange', () => { if (timer) check(); }); check();
+  timer = setInterval(check, 30000); document.addEventListener('visibilitychange', () => { if (timer) check(); }); check();
 }
 export const wasSignedIn = () => flag();

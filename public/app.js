@@ -6,6 +6,7 @@ import { renderCertificates } from './js/carousel.js';
 import { lazyPreview, openViewer } from './js/viewer.js';
 import { lines, entry, emptyState, projectCard, internshipEntry, awardCard, linkList, linkCard } from './js/sections.js';
 import { startWatch, wasSignedIn } from './js/unread.js';
+import { initCursor } from './js/cursor.js';
 
 /* ---------- Introduction ---------- */
 const intro = $('intro'), cv = $('pt'), cx = cv.getContext('2d'), ip = $('ip');
@@ -67,7 +68,11 @@ export function renderPublic(c) {
   document.querySelectorAll('[data-f]').forEach(e => { const v = c[e.dataset.f]; if (typeof v === 'string') { e.textContent = v; e.hidden = !v.trim(); } });
   $('heroName').textContent = words.join('\n').toUpperCase(); $('aboutName').textContent = $('footName').textContent = name; if (!intro.classList.contains('run')) introName(name);
   const photo = safeUrl(c.photoUrl) ? c.photoUrl : 'assets/portrait-hd.webp';
-  if ($('hp').getAttribute('src') !== photo) { $('hp').removeAttribute('srcset'); $('hp').src = photo; ip.src = photo; $('hp').classList.toggle('custom', photo !== 'assets/portrait-hd.webp'); ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
+  if ($('hp').getAttribute('src') !== photo) {
+    // An own photo keeps its shape: the frame follows the picture, so nothing is stretched or cut off.
+    const hp = $('hp'), own = photo !== 'assets/portrait-hd.webp'; hp.onload = () => { figure.style.aspectRatio = own ? `${hp.naturalWidth}/${hp.naturalHeight}` : ''; };
+    if (own ? c.photoSet : true) hp.srcset = own ? c.photoSet : 'assets/portrait-600.webp 600w, assets/portrait-hd.webp 1007w'; else hp.removeAttribute('srcset');
+    hp.src = photo; ip.src = photo; $('hp').classList.toggle('custom', photo !== 'assets/portrait-hd.webp'); ip.parentNode.style.setProperty('--cut', `url("${photo}")`); }
   $('hp').alt = `Portrait of ${name}`;
   $('heroHeadline').textContent = c.headline || ''; $('heroHeadline').hidden = !c.headline;
   renderIntro(c.intro);
@@ -96,7 +101,7 @@ export function renderPublic(c) {
     $('resumeActions').replaceChildren(el('a', { class: 'btn p', href: downloadUrl(resume.url), download: '' }, 'Download PDF'), el('button', { type: 'button', class: 'btn', onclick: () => openViewer([doc]) }, 'Preview'));
     lazyPreview(box, doc, { alt: doc.title, width: 640 });
   });
-  part('links', () => { $('linksList').replaceChildren(...links.map(linkCard)); $('soc').replaceChildren(...links.map(l => extLink(l.label, l.url, 'soc')).filter(Boolean)); $('heroGithub').replaceChildren(...[extLink('GitHub', git)].filter(Boolean)); });
+  part('links', () => { $('linksList').replaceChildren(...links.map(linkCard)); $('soc').replaceChildren(...links.map(l => !l.here && extLink(l.label, l.url, 'soc')).filter(Boolean)); $('heroGithub').replaceChildren(...[extLink('GitHub', git)].filter(Boolean)); });
   const words2 = (id, v) => { if (typeof v === 'string') { $(id).textContent = v; $(id).hidden = !v; } };
   words2('heroTag', c.tagline); words2('contactHeading', c.contactHeading); words2('contactText', c.contactText); words2('footRole', c.footerRole);
   if (typeof c.heroFocus === 'string') { const f = c.heroFocus.split(',').map(x => x.trim()).filter(Boolean); $('heroFocus').hidden = !f.length; $('heroFocus').replaceChildren(...f.map(x => el('li', {}, x))); }
@@ -118,10 +123,17 @@ $('cf').onsubmit = async e => {
   const bad = [...form.elements].find(i => i.willValidate && !i.checkValidity());
   if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); return say(bad.name === 'email' && bad.value ? 'Enter a valid email address.' : `Please fill in your ${bad.name}.`, 'error'); }
   button.disabled = true; button.classList.add('busy'); say('Sending…', '');
-  try { await api('/api/contact', 'POST', data); form.reset(); say('Message sent. Thank you, I will reply by email.', 'ok'); }
+  try {
+    const sent = await api('/api/contact', 'POST', data); 
+    form.reset();
+    // The confirmation screen is for messages the server has stored. If only the email went out, a plain line says so.
+    if (sent.stored) { say('', ''); form.hidden = true; $('cfDone').hidden = false; $('cfDone').focus({ preventScroll: true }); $('cfDone').scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' }); } else say('Your message was sent by email. Thank you.', 'ok');
+  }
   catch (x) { const f = x.field && form.elements[x.field]; if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); } say(x.message, 'error', !x.field); }
   finally { button.disabled = false; button.classList.remove('busy'); }
 };
+
+$('cfAgain').onclick = () => { $('cfDone').hidden = true; $('cf').hidden = false; $('cfName').focus(); };
 
 /* ---------- Owner Studio (loaded on demand) ---------- */
 async function studio(section) {
@@ -139,13 +151,5 @@ if (wasSignedIn()) startWatch(() => studio('inbox'));
 /* ---------- Page details ---------- */
 $('toTop').onclick = () => scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 document.querySelectorAll('section.c').forEach((s, i) => s.append(el('span', { class: 'ref', 'aria-hidden': 'true' }, 'U' + (i + 1))));
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-  const ring = reducedMotion.matches ? null : el('div', { id: 'ring', 'aria-hidden': 'true' }); if (ring) document.body.append(ring);
-  addEventListener('pointermove', e => {
-    const card = e.target.closest?.('.glow'); if (card) { const r = card.getBoundingClientRect(); card.style.setProperty('--mx', `${e.clientX - r.left}px`); card.style.setProperty('--my', `${e.clientY - r.top}px`); }
-    if (ring) { ring.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; ring.className = e.target.closest?.('a,button,summary,.glow') ? 'on hit' : 'on'; }
-  }, { passive: true });
-  document.documentElement.addEventListener('pointerleave', () => { if (ring) ring.className = ''; });
-}
-initNeural(); initChip(); initLlm();
+initCursor(); initNeural(); initChip(); initLlm();
 new IntersectionObserver(es => $('home').classList.toggle('live', es[es.length - 1].isIntersecting)).observe($('home'));

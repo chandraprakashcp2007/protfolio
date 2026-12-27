@@ -14,7 +14,7 @@ before(async () => {
 after(() => env.stop());
 
 test('contact form: validation, confirmed success and honest failure', async () => {
-  const v = await openPage(env); await v.click('#cfSend'); assert.match(await v.textContent('#cfStatus'), /fill in your name/); await v.fill('#cfName', 'Visitor'); await v.fill('#cfEmail', 'visitor@example.com'); await v.fill('#cfSubject', 'Collaboration'); await v.fill('#cfMessage', 'Hello from the browser test'); await v.click('#cfSend'); await v.waitForSelector('#cfStatus.ok'); assert.equal(env.mails.length, 1); assert.equal(env.mails[0].reply_to, 'visitor@example.com');
+  const v = await openPage(env); await v.click('#cfSend'); assert.match(await v.textContent('#cfStatus'), /fill in your name/); await v.fill('#cfName', 'Visitor'); await v.fill('#cfEmail', 'visitor@example.com'); await v.fill('#cfSubject', 'Collaboration'); await v.fill('#cfMessage', 'Hello from the browser test'); await v.click('#cfSend'); await v.waitForSelector('#cfDone:not([hidden])'); await v.click('#cfAgain'); assert.equal(env.mails.length, 1); assert.equal(env.mails[0].reply_to, 'visitor@example.com');
   env.state.failMail = true; await v.route('**/api/contact', r => r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"Your message could not be delivered. Please try again or email me directly."}' })); await v.fill('#cfSubject', 'Two'); await v.fill('#cfName', 'V'); await v.fill('#cfEmail', 'v@example.com'); await v.fill('#cfMessage', 'Hello again, second one'); await v.click('#cfSend'); await v.waitForSelector('#cfStatus.error'); assert.match(await v.textContent('#cfStatus'), /could not be delivered/); assert.equal(await v.inputValue('#cfMessage'), 'Hello again, second one'); await v.context().close();
 });
 test('AI walkthrough and network labels respond to input', async () => {
@@ -44,7 +44,7 @@ test('portrait cutout keeps the shoulder, collar and sleeve that an earlier vers
 });
 test('processor blocks explain themselves and an instruction runs; skills appear as chips', async () => {
   const v = await openPage(env, { reducedMotion: 'reduce' }); await v.click('.b-cache'); assert.match(await v.textContent('#chipInfo'), /recently used data/); await v.click('#chipRun'); assert.match(await v.textContent('#chipInfo'), /Fetch/); await v.waitForFunction(() => document.querySelector('#chipInfo h3').textContent === 'Decode'); await v.click('#chipRun');
-  await v.waitForSelector('.ic'); assert.equal(await v.textContent('.ic .skill-name'), 'Python'); assert.equal(await v.locator('.ic').count(), 1); await v.context().close();
+  await v.waitForSelector('.ic'); assert.equal(await v.textContent('.ic .skill-name'), 'Python'); assert.deepEqual(await v.locator('.skill-name').allTextContents(), ['Python', 'NLP']); await v.context().close();
 });
 test('every stored record is unchanged after visitors and the owner open the site', async () => {
   const read = async () => { const c = await (await fetch(env.base + '/api/content')).json(); delete c.contactEnabled; return JSON.stringify(c); }, before = await read(), v = await openPage(env); await login(v);

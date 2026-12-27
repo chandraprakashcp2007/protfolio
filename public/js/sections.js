@@ -22,10 +22,10 @@ export function emptyState(kind, title, text, action) {
 
 export function projectCard(p) {
   const images = [p.thumbnail, ...lines(p.images)].filter((u, i, all) => safeUrl(u) && all.indexOf(u) === i), docs = images.map((url, i) => ({ url, title: p.title, meta: images.length > 1 ? `Image ${i + 1}` : '' }));
-  const facts = [p.category, p.status].filter(Boolean).join(' · ');
-  const card = el('article', { class: 'project glow' },
-    images.length > 0 && el('button', { type: 'button', class: 'shot', 'aria-label': `Open images of ${p.title}`, onclick: () => openViewer(docs, 0) }, el('img', { src: images[0], alt: '', loading: 'lazy' }), images.length > 1 && el('span', { class: 'shots' }, `${images.length} images`)),
-    el('div', { class: 'project-body' }, el('div', {}, el('h3', {}, p.title), (facts || p.featured) && el('p', { class: 'meta facts' }, p.featured && el('b', { class: 'featured' }, 'Featured'), facts)), p.description && el('p', { class: 'desc' }, p.description), tags(p.technologies, 'Technologies'),
+  const facts = [p.category, p.status, formatRange(p.startDate, p.endDate)].filter(Boolean).join(' · '), stack = ['languages', 'frameworks', 'libraries', 'aiTools', 'databases', 'cloud', 'technologies'].map(k => p[k]).filter(Boolean).join(',');
+  const card = el('article', { class: 'project glow', id: 'project-' + p.id },
+    images.length > 0 && el('button', { type: 'button', class: 'shot', 'aria-label': `Open images of ${p.title}`, onclick: () => openViewer(docs, 0) }, el('img', { src: images[0], srcset: p.thumbnailSet || undefined, sizes: p.thumbnailSet ? '(max-width: 760px) 92vw, 640px' : undefined, alt: '', loading: 'lazy' }), images.length > 1 && el('span', { class: 'shots' }, `${images.length} images`)),
+    el('div', { class: 'project-body' }, el('div', {}, el('h3', {}, p.title), (facts || p.featured) && el('p', { class: 'meta facts' }, p.featured && el('b', { class: 'featured' }, 'Featured'), facts)), (p.summary || p.description) && el('p', { class: 'desc' }, p.summary || p.description), p.summary && p.description && el('details', { class: 'more' }, el('summary', {}, 'Read more'), el('p', { class: 'desc' }, p.description)), tags(stack, 'Technologies'),
       actions(extLink('Live demo', p.demo, 'btn p sm'), extLink('Open project', p.link, 'btn sm'), extLink('Source code', p.repo, 'btn sm'))));
   if (matchMedia('(hover: hover)').matches && !reducedMotion.matches) {
     card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); card.style.setProperty('--rx', `${(.5 - (e.clientY - r.top) / r.height) * 5}deg`); card.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - .5) * 5}deg`); });
@@ -49,13 +49,13 @@ export function linkList(c) {
   for (const s of c.socialLinks || []) {
     if (!safeUrl(s.url)) continue;
     const seen = platformOf(s.url), slot = PLATFORMS[s.platform] ? s.platform : s.platform !== 'other' && seen !== 'website' && PLATFORMS[seen] ? seen : null;
-    const link = { name: slot || seen, label: s.label, url: s.url }; if (slot && !found[slot]) found[slot] = link; else extra.push(link);
+    const link = { name: slot || seen, icon: s.icon, label: s.label, url: s.url }; if (slot && !found[slot]) found[slot] = link; else extra.push(link);
   }
-  for (const k of ['linkedin', 'github', 'website']) if (!found[k] && safeUrl(c[k]) && new URL(c[k]).host !== location.host) found[k] = { name: k, label: PLATFORMS[k], url: c[k] };
+  for (const k of ['linkedin', 'github', 'website']) if (!found[k] && safeUrl(c[k])) found[k] = { name: k, label: PLATFORMS[k], url: c[k], here: new URL(c[k]).host === location.host };
   return [...Object.keys(PLATFORMS).map(k => found[k] || { name: k, label: PLATFORMS[k] }), ...extra];
 }
-export function linkCard({ name, label, url }) {
+export function linkCard({ name, icon: chosen, label, url, here }) {
   const where = url && (() => { const u = new URL(url); return (u.host.replace(/^www\./, '') + u.pathname).replace(/\/$/, ''); })();
-  const inside = [el('span', { class: 'link-icon' }, icon(name)), el('span', { class: 'link-text' }, el('strong', {}, label), el('small', {}, where || 'Not linked yet'))];
-  return el('li', {}, url ? el('a', { class: 'link-card glow', href: url, target: '_blank', rel: 'noopener noreferrer' }, inside) : el('div', { class: 'link-card off' }, inside));
+  const inside = [el('span', { class: 'link-icon' }, icon(chosen || name)), el('span', { class: 'link-text' }, el('strong', {}, label), el('small', {}, here ? 'You are on it now' : where || 'Not linked yet'))];
+  return el('li', {}, url && here ? el('div', { class: 'link-card' }, inside) : url ? el('a', { class: 'link-card glow', href: url, target: '_blank', rel: 'noopener noreferrer' }, inside) : el('div', { class: 'link-card off' }, inside));
 }

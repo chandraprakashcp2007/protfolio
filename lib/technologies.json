@@ -1,0 +1,21 @@
+{
+  "categories": {
+    "Programming": ["Python", "JavaScript", "TypeScript", "C", "C++", "C#", "Java", "Go", "Rust", "Kotlin", "Dart", "PHP", "R", "MATLAB", "SQL", "HTML", "CSS", "Bash"],
+    "Software Development": ["React", "Next.js", "Vue.js", "Angular", "Svelte", "Node.js", "Express", "FastAPI", "Flask", "Django", "Spring Boot", "React Native", "Flutter", "Tailwind CSS", "Bootstrap", "Streamlit", "Three.js", "Git", "GitHub", "REST API", "GraphQL", "WebSockets", "Playwright"],
+    "AI & Machine Learning": ["PyTorch", "TensorFlow", "Keras", "scikit-learn", "NumPy", "Pandas", "Matplotlib", "OpenCV", "YOLO", "NLP", "Computer Vision", "Machine Learning", "Deep Learning", "XGBoost", "spaCy", "NLTK", "Jupyter"],
+    "Generative AI & LLM": ["LLM", "RAG", "LangChain", "LlamaIndex", "Hugging Face", "Claude", "GPT", "Gemini", "Llama", "Ollama", "Prompt Engineering", "Embeddings", "Fine-tuning", "AI Agents"],
+    "Databases": ["PostgreSQL", "MySQL", "SQLite", "MongoDB", "Redis", "Supabase", "Firebase", "Pinecone", "Chroma", "FAISS"],
+    "Cloud & Deployment": ["AWS", "Azure", "Google Cloud", "Vercel", "Netlify", "Render", "Docker", "Kubernetes", "GitHub Actions", "Linux", "Nginx"],
+    "Electronics & Computer Engineering": ["Arduino", "ESP32", "Raspberry Pi", "STM32", "Verilog", "VHDL", "FPGA", "Embedded C", "IoT", "MQTT", "Proteus", "KiCad", "Simulink"]
+  },
+  "aliases": { "js": "JavaScript", "ts": "TypeScript", "reactjs": "React", "react.js": "React", "nextjs": "Next.js", "vue": "Vue.js", "node": "Node.js", "nodejs": "Node.js", "expressjs": "Express", "express.js": "Express", "postgres": "PostgreSQL", "postgre sql": "PostgreSQL", "mongo": "MongoDB", "sklearn": "scikit-learn", "scikit learn": "scikit-learn", "golang": "Go", "cpp": "C++", "csharp": "C#", "gcp": "Google Cloud", "huggingface": "Hugging Face", "tailwind": "Tailwind CSS", "llms": "LLM", "html5": "HTML", "css3": "CSS", "tensor flow": "TensorFlow", "k8s": "Kubernetes" },
+  "fields": {
+    "languages": { "label": "Programming languages", "category": "Programming", "suggest": ["Programming"] },
+    "frameworks": { "label": "Frameworks", "category": "Software Development", "suggest": ["Software Development"] },
+    "libraries": { "label": "Libraries", "category": "Software Development", "suggest": ["AI & Machine Learning", "Software Development"] },
+    "aiTools": { "label": "AI models and tools", "category": "AI & Machine Learning", "suggest": ["Generative AI & LLM", "AI & Machine Learning"] },
+    "databases": { "label": "Databases", "category": "Databases", "suggest": ["Databases"] },
+    "cloud": { "label": "Cloud and deployment", "category": "Cloud & Deployment", "suggest": ["Cloud & Deployment"] },
+    "technologies": { "label": "Other technologies", "category": "Other technologies", "suggest": [] }
+  }
+}

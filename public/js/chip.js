@@ -29,7 +29,7 @@ export function initChip() {
   show(['alu'], ...BLOCKS.alu);
 }
 
-export const SKILL_CATEGORIES = ['Programming', 'AI & Machine Learning', 'Generative AI & LLM', 'Software Development', 'Electronics & Computer Engineering', 'Cybersecurity & Emerging Technologies'];
+export const SKILL_CATEGORIES = ['Programming', 'AI & Machine Learning', 'Generative AI & LLM', 'Software Development', 'Electronics & Computer Engineering', 'Databases', 'Cloud & Deployment', 'Cybersecurity & Emerging Technologies'];
 const rank = name => { const i = SKILL_CATEGORIES.findIndex(c => c.toLowerCase() === name.toLowerCase()); return i < 0 ? 99 : i; };
 // Groups by the owner's own category text; the six standard categories come first, every other category follows in the owner's order.
 export function skillGroupsFrom(skills) {
@@ -44,5 +44,5 @@ function skillLevel(level) {
 }
 export const skillBoard = groups => groups.map(([name, items]) => el('div', { class: 'skill-group' }, el('h3', {}, name), el('ul', {}, items.map(s => {
   const n = skillLevel(s.level);
-  return el('li', { class: 'ic' }, el('span', { class: 'skill-name' }, s.name), s.level && el('span', { class: 'meta' }, s.level), n > 0 && el('span', { class: 'meter', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => el('i', { class: i < n ? 'on' : '' }))));
+  return el('li', { class: 'ic' }, el('span', { class: 'skill-name' }, s.name), s.level && el('span', { class: 'meta' }, s.level), s.projects?.length > 0 && el('span', { class: 'uses' }, el('b', {}, s.projects.length === 1 ? '1 project' : `${s.projects.length} projects`), s.projects.map(p => el('a', { href: '#project-' + p.id }, p.title))), n > 0 && el('span', { class: 'meter', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => el('i', { class: i < n ? 'on' : '' }))));
 }))));

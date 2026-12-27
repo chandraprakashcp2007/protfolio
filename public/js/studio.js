@@ -1,28 +1,31 @@
 import { $, el, api, readJson, ApiError, getCsrf, setCsrf, formatDate, reducedMotion } from './util.js';
 import { SKILL_CATEGORIES } from './chip.js';
 import { showPreview, openViewer } from './viewer.js';
-import { cropImage } from './crop.js';
+import { cropImage, optimise } from './crop.js';
+import { techPicker } from './techpicker.js';
+import { iconNames } from './icons.js';
 import { PLATFORMS, linkList } from './sections.js';
-import { setUnread, startWatch, stopWatch, unreadCount, onUnread } from './unread.js';
+import { setUnread, startWatch, stopWatch, unreadCount, onUnread, toast } from './unread.js';
 
 const PDF = 'application/pdf', IMAGES = 'image/jpeg,image/png,image/webp,image/gif', DATE_HINT = 'For example 2026-03 or March 2026';
 // Field: [key, label, type, hint]. Upload: { url, id, label, accept, multiple }.
 const SECTIONS = {
+  home: { label: 'Overview', kind: 'home' },
   inbox: { label: 'Inbox', kind: 'inbox' },
-  profile: { label: 'Profile', kind: 'profile', fields: [['fullName', 'Display name'], ['headline', 'Headline'], ['department', 'Department'], ['institution', 'College or organization'], ['intro', 'Introduction', 'textarea', 'Leave an empty line between paragraphs. The first two are always visible.'], ['focusAreas', 'Focus areas', 'textarea', 'One group per line, for example “Programming: Python, JavaScript”.'], ['email', 'Contact email', 'email'], ['phone', 'Phone'], ['location', 'Location'], ['github', 'GitHub', 'url'], ['linkedin', 'LinkedIn', 'url'], ['website', 'Website', 'url']], uploads: [{ url: 'photoUrl', id: 'photoMediaId', label: 'Profile and hero photograph', accept: IMAGES, crop: { ratio: 1007 / 1291, width: 1200 } }] },
+  profile: { label: 'Profile', kind: 'profile', fields: [['fullName', 'Display name'], ['headline', 'Headline'], ['department', 'Department'], ['institution', 'College or organization'], ['intro', 'Introduction', 'textarea', 'Leave an empty line between paragraphs. The first two are always visible.'], ['focusAreas', 'Focus areas', 'textarea', 'One group per line, for example “Programming: Python, JavaScript”.'], ['email', 'Contact email', 'email'], ['phone', 'Phone'], ['location', 'Location'], ['github', 'GitHub', 'url'], ['linkedin', 'LinkedIn', 'url'], ['website', 'Website', 'url']], uploads: [{ url: 'photoUrl', id: 'photoMediaId', set: 'photoSet', original: 'photoOriginal', label: 'Profile and hero photograph', accept: IMAGES, crop: { ratio: 'Portrait', widths: [480, 800, 1200] } }] },
   website: { label: 'Website text', kind: 'profile', fields: [['tagline', 'Line above your name'], ['heroFocus', 'Focus words below your name', 'text', 'Separate with commas'], ['contactHeading', 'Contact heading'], ['contactText', 'Text under the contact heading'], ['footerRole', 'Footer role'], ['footerTagline', 'Footer motto', 'text', 'The last word is shown in red.']] },
-  socialLinks: { label: 'Professional links', one: 'link', fields: [['label', 'Name', 'text', 'For example LeetCode or Kaggle'], ['url', 'Web address', 'url'], ['platform', 'Place on the page', 'select', 'Known sites are recognised from the address. “Additional link” adds a card of its own.', [['', 'Recognise from address'], ...Object.entries(PLATFORMS), ['other', 'Additional link']]], ['active', 'Active', 'check', 'Turn off to hide a published link without unpublishing it.', null, true]] },
-  projects: { label: 'Projects', one: 'project', fields: [['title', 'Title'], ['description', 'Description', 'textarea'], ['technologies', 'Technologies', 'text', 'Separate with commas'], ['link', 'Project link', 'url'], ['demo', 'Live demo link', 'url'], ['repo', 'GitHub or source code link', 'url'], ['category', 'Category', 'text', 'For example Machine learning, Embedded or Web app'], ['status', 'Status', 'text', '', ['Completed', 'In progress', 'Maintained', 'On hold']], ['featured', 'Featured', 'check', 'Featured projects are shown first.']], uploads: [{ url: 'thumbnail', label: 'Cover image', accept: IMAGES, crop: { ratio: 16 / 9, width: 1280 } }, { url: 'images', label: 'More images', accept: IMAGES, multiple: true }] },
+  socialLinks: { label: 'Professional links', one: 'link', fields: [['label', 'Name', 'text', 'For example LeetCode or Kaggle'], ['url', 'Web address', 'url'], ['platform', 'Place on the page', 'select', 'Known sites are recognised from the address. “Additional link” adds a card of its own.', [['', 'Recognise from address'], ...Object.entries(PLATFORMS), ['other', 'Additional link']]], ['active', 'Active', 'check', 'Turn off to hide a published link without unpublishing it.', null, true], ['icon', 'Icon', 'select', '', [['', 'Match the address'], ...iconNames.map(n => [n, PLATFORMS[n] || n[0].toUpperCase() + n.slice(1)])]]] },
+  projects: { label: 'Projects', one: 'project', fields: [['title', 'Title'], ['summary', 'Short description', 'text', 'One or two sentences, shown on the card.'], ['description', 'Detailed description', 'textarea', 'Visitors open this with “Read more”.'], ...['languages', 'frameworks', 'libraries', 'aiTools', 'databases', 'cloud', 'technologies'].map(k => [k, '', 'tech']), ['startDate', 'Start date', 'text', DATE_HINT], ['endDate', 'Completion date', 'text', DATE_HINT], ['link', 'Project link', 'url'], ['demo', 'Live demo link', 'url'], ['repo', 'GitHub or source code link', 'url'], ['category', 'Category', 'text', 'For example Machine learning, Embedded or Web app'], ['status', 'Status', 'text', '', ['Completed', 'In progress', 'Maintained', 'On hold']], ['featured', 'Featured', 'check', 'Featured projects are shown first.']], uploads: [{ url: 'thumbnail', set: 'thumbnailSet', original: 'thumbnailOriginal', label: 'Cover image', accept: IMAGES, crop: { ratio: '16:9', widths: [480, 800, 1280] } }, { url: 'images', label: 'Gallery images', accept: IMAGES, multiple: true }] },
   certificates: { label: 'Certificates', one: 'certificate', uploads: [{ url: 'documentUrl', id: 'mediaId', label: 'Certificate file (PDF or image)', accept: PDF + ',' + IMAGES }], fields: [['title', 'Certificate title'], ['issuer', 'Issuer'], ['issueDate', 'Issue date', 'date'], ['credentialId', 'Credential ID'], ['credentialUrl', 'Verification link', 'url'], ['description', 'Notes', 'textarea']] },
-  internships: { label: 'Internships', one: 'internship', fields: [['company', 'Organization'], ['role', 'Role'], ['title', 'Internship title'], ['startDate', 'Start', 'text', DATE_HINT], ['endDate', 'End', 'text', DATE_HINT], ['current', 'I currently work here', 'check', 'Shows “Present” instead of the end date.'], ['description', 'Description', 'textarea'], ['skills', 'Skills used', 'text', 'Separate with commas'], ['credentialUrl', 'Verification link', 'url'], ['link', 'Organization link', 'url']], uploads: [{ url: 'logo', label: 'Organization logo', accept: IMAGES, crop: { ratio: 1, width: 400 } }, { url: 'documentUrl', id: 'mediaId', label: 'Certificate file (PDF or image)', accept: PDF + ',' + IMAGES }] },
-  skills: { label: 'Skills', one: 'skill', fields: [['name', 'Skill'], ['category', 'Category', 'text', 'Pick a suggested category or type your own.', SKILL_CATEGORIES], ['level', 'Level', 'text', 'Beginner, Familiar, Intermediate, Advanced or Expert also shows a meter.']] },
+  internships: { label: 'Internships', one: 'internship', fields: [['company', 'Organization'], ['role', 'Role'], ['title', 'Internship title'], ['startDate', 'Start', 'text', DATE_HINT], ['endDate', 'End', 'text', DATE_HINT], ['current', 'I currently work here', 'check', 'Shows “Present” instead of the end date.'], ['description', 'Description', 'textarea'], ['skills', 'Skills used', 'text', 'Separate with commas'], ['credentialUrl', 'Verification link', 'url'], ['link', 'Organization link', 'url']], uploads: [{ url: 'logo', original: 'logoOriginal', label: 'Organization logo', accept: IMAGES, crop: { ratio: '1:1', widths: [400], fixed: true } }, { url: 'documentUrl', id: 'mediaId', label: 'Certificate file (PDF or image)', accept: PDF + ',' + IMAGES }] },
+  skills: { label: 'Skills', one: 'skill', fields: [['name', 'Skill'], ['category', 'Category', 'text', 'Pick a suggested category or type your own.', SKILL_CATEGORIES], ['level', 'Level', 'text', 'Beginner, Familiar, Intermediate, Advanced or Expert also shows a meter.'], ['hidden', 'Hide from the page', 'check', 'Also hides a skill that comes from a project.']] },
   education: { label: 'Education', one: 'education entry', fields: [['institution', 'Institution'], ['degree', 'Degree'], ['field', 'Field of study'], ['startDate', 'Start', 'text', DATE_HINT], ['endDate', 'End', 'text', DATE_HINT], ['description', 'Description', 'textarea']] },
   achievements: { label: 'Achievements', one: 'achievement', fields: [['title', 'Title'], ['issuer', 'Issuer'], ['date', 'Date', 'text', DATE_HINT], ['description', 'Description', 'textarea'], ['link', 'Source link', 'url']] },
   resume: { label: 'Resume', kind: 'profile', uploads: [{ url: 'resumeUrl', id: 'resumeMediaId', label: 'Resume (PDF)', accept: PDF }], fields: [['resumeTitle', 'Title'], ['resumeUpdated', 'Last updated', 'date'], ['resumeSummary', 'Short summary', 'textarea']] },
   media: { label: 'Files', kind: 'media' }
 };
 const dlg = $('dlg'), lf = $('lf'), studio = $('studio'), form = $('studioEditor'), list = $('studioList');
-let data = null, section = 'inbox', editing = null, dirty = false, uploading = 0, refreshPublic = async () => {}, renderPublic = () => {}, openInbox = () => {}, messages = null, box = 'inbox', openId = null;
+let data = null, lastVisit = '', section = 'home', editing = null, dirty = false, uploading = 0, refreshPublic = async () => {}, renderPublic = () => {}, openInbox = () => {}, messages = null, box = 'inbox', openId = null;
 const def = () => SECTIONS[section], itemTitle = x => x.title || x.name || x.role || x.institution || x.label || 'Untitled';
 const button = (text, onclick, cls = 'btn sm') => el('button', { type: 'button', class: cls, onclick }, text);
 const flash = (text, error = false) => { const m = $('studioMsg'); m.textContent = text; m.classList.toggle('error', error); if (text) m.scrollIntoView({ block: 'nearest' }); };
@@ -33,9 +36,11 @@ function showLogin(message = '') { lf.hidden = false; studio.hidden = true; $('l
 function fail(e) {
   if (e.status === 401) { if (!form.hidden) { editing = { ...editing, ...values() }; } setCsrf(null); stopWatch(); return showLogin(`${e.message}${dirty ? ' Your unsaved text is kept.' : ''}`); }
   flash(e.message, true);
-  if (e.field) { const f = def().uploads?.find(u => u.id === e.field || u.url === e.field), input = f ? $('up_' + f.url) : form.elements[e.field]; if (input) { const id = 'err_' + e.field; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id); input.closest('.field').append(el('p', { class: 'field-error', id }, e.message)); input.focus(); } }
+  if (e.field) { const f = def().uploads?.find(u => keysOf(u).includes(e.field)), input = f ? $('up_' + f.url) : $('edit_' + e.field) || form.elements[e.field]; if (input) { const id = 'err_' + e.field; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id); input.closest('.field').append(el('p', { class: 'field-error', id }, e.message)); input.focus(); } }
 }
-async function load() { data = await api('/api/studio'); lf.hidden = true; studio.hidden = false; $('lo').hidden = false; render(); startWatch(openInbox); }
+// "New since your last visit" compares with the previous time Owner Studio was opened in this browser.
+function visit() { try { lastVisit = localStorage.getItem('cp-last-visit') || ''; localStorage.setItem('cp-last-visit', new Date().toISOString()); } catch { /* storage blocked: everything counts as new */ } }
+async function load() { visit(); data = await api('/api/studio'); lf.hidden = true; studio.hidden = false; $('lo').hidden = false; render(); startWatch(openInbox); }
 const goTo = key => { if (key === section || !canLeave()) return; section = key; editing = null; dirty = false; $('studioSearch').value = ''; flash(''); render(); };
 export async function openStudio(options) {
   ({ refresh: refreshPublic, render: renderPublic, openInbox } = options); endPreview(); if (!dlg.open) dlg.showModal();
@@ -65,14 +70,15 @@ function edit(item) { editing = { ...item }; dirty = false; flash(''); renderEdi
 function renderList() {
   if (def().kind === 'profile') return list.replaceChildren();
   if (def().kind === 'inbox') return renderInbox();
+  if (def().kind === 'home') return renderHome();
   if (def().kind === 'media') return list.replaceChildren(...(data.media.length ? data.media.map(a => el('article', { class: 'studio-entry' }, a.mimeType.startsWith('image/') && el('img', { src: a.url, alt: '', loading: 'lazy' }), el('strong', {}, a.filename), el('small', {}, `${a.mimeType === PDF ? 'PDF' : 'Image'}, ${(a.size / 1048576).toFixed(2)} MB`), el('div', { class: 'entry-actions' }, button('Open', () => openViewer([{ ...a, title: a.filename }])), button('Delete', () => removeMedia(a))))) : [el('p', { class: 'empty' }, 'No files yet. Files you upload in other sections are listed here.')]));
   const all = data.collections[section], q = $('studioSearch').value.toLowerCase(), filter = $('studioFilter').value, manual = $('studioSort').value === 'order';
   let items = all.filter(x => (filter === 'all' || (filter === 'published') === x.published) && Object.values(x).join(' ').toLowerCase().includes(q)); if (!manual) items = [...items].sort((a, b) => itemTitle(a).localeCompare(itemTitle(b)));
-  const quick = quickLinks();
+  const quick = [...quickLinks(), ...projectSkills()];
   if (!items.length) return list.replaceChildren(...quick, el('p', { class: 'empty' }, all.length ? 'Nothing matches this search or filter.' : `Nothing here yet. Use “Add ${def().one}” to create the first one.`));
   const movable = manual && items.length === all.length && all.length > 1;
   list.replaceChildren(...quick, ...items.map((item, i) => {
-    const row = el('article', { class: 'studio-entry' }, el('strong', {}, itemTitle(item)), el('span', { class: 'pill' + (item.published ? ' published' : '') }, item.published ? 'Published' : 'Draft'), el('small', {}, [item.url || item.issuer || item.company || item.category || item.degree || item.description, formatDate(item.issueDate || item.date)].filter(Boolean).join(' · ')),
+    const row = el('article', { class: 'studio-entry' }, el('strong', {}, itemTitle(item)), el('span', { class: 'pill' + (item.published ? ' published' : '') }, item.published ? 'Published' : 'Draft'), el('small', {}, [item.url || item.issuer || item.company || item.category || item.degree || item.summary || item.description, formatDate(item.issueDate || item.date), section === 'skills' && usedIn(item.name)].filter(Boolean).join(' · ')),
       el('div', { class: 'entry-actions' }, button('Edit', () => { if (canLeave()) edit(item); }), button(item.published ? 'Unpublish' : 'Publish', () => setPublished(item)), button('Delete', () => removeItem(item)), movable && el('button', { type: 'button', class: 'btn sm', disabled: i === 0, 'aria-label': `Move ${itemTitle(item)} up`, onclick: () => move(item.id, i - 1) }, '↑'), movable && el('button', { type: 'button', class: 'btn sm', disabled: i === items.length - 1, 'aria-label': `Move ${itemTitle(item)} down`, onclick: () => move(item.id, i + 1) }, '↓')));
     if (movable) { row.draggable = true; row.ondragstart = e => e.dataTransfer.setData('text/plain', item.id); row.ondragover = e => e.preventDefault(); row.ondrop = e => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (id !== item.id) move(id, i); }; }
     return row;
@@ -80,7 +86,7 @@ function renderList() {
 }
 async function setPublished(item) {
   if (editing?.id === item.id && !canLeave()) return; const key = section, items = data.collections[key];
-  try { const saved = await api(`/api/items/${key}/${item.id}`, 'PUT', { published: !item.published }); items[items.findIndex(x => x.id === saved.id)] = saved; if (editing?.id === item.id) { editing = null; dirty = false; } render(); flash(saved.published ? 'Published. Visitors can see it now.' : 'Unpublished. It is kept here as a draft.'); syncPublic(); } catch (e) { fail(e); }
+  try { const saved = await api(`/api/items/${key}/${item.id}`, 'PUT', { published: !item.published }); items[items.findIndex(x => x.id === saved.id)] = saved; if (editing?.id === item.id) { editing = null; dirty = false; } await recount(key); render(); flash(saved.published ? 'Published. Visitors can see it now.' : 'Unpublished. It is kept here as a draft.'); syncPublic(); } catch (e) { fail(e); }
 }
 // One button for each standard platform that has no link yet.
 function quickLinks() {
@@ -89,19 +95,43 @@ function quickLinks() {
   return missing.length ? [el('div', { class: 'quick' }, el('p', {}, 'Not linked yet:'), missing.map(l => button(`Add ${l.label}`, () => { if (canLeave()) edit({ platform: l.name, label: l.label }); })))] : [];
 }
 
+/* Skills that come from projects */
+const useOf = name => data.skillUse.find(s => s.name.toLowerCase() === name.trim().toLowerCase());
+const usedIn = name => { const n = useOf(name)?.projects.length; return n ? `Used in ${n} ${n === 1 ? 'project' : 'projects'}` : ''; };
+function projectSkills() {
+  if (section !== 'skills') return []; const auto = data.skillUse.filter(s => !s.manual); if (!auto.length) return [];
+  return [el('div', { class: 'auto' }, el('h3', {}, 'From your projects'), el('p', {}, 'These follow your published projects by themselves. Select one to set its category or level.'), el('div', { class: 'quick' }, auto.map(s => el('button', { type: 'button', class: 'btn sm', title: s.projects.map(p => p.title).join(', '), onclick: () => { if (canLeave()) edit({ name: s.name, category: s.category }); } }, s.name, el('small', {}, String(s.projects.length))))))];
+}
+const recount = async key => { if (key !== 'projects' && key !== 'skills') return; try { data.skillUse = (await api('/api/studio')).skillUse; } catch (e) { console.warn('Skill counts not refreshed:', e.message); } };
+
+/* Overview */
+function ago(iso) { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : when(iso); }
+function renderHome() {
+  if (!messages) { list.replaceChildren(el('div', { class: 'skeleton', role: 'status' }, el('span', { class: 'vh' }, 'Loading your overview'))); return loadMessages(); }
+  const c = data.collections, pub = k => c[k].filter(x => x.published).length, unread = messages.filter(m => m.status === 'new'), fresh = messages.filter(m => m.createdAt > lastVisit).length;
+  const stat = (label, value, note, to) => el('button', { type: 'button', class: 'stat' + (label === 'Unread' && value ? ' alert' : ''), onclick: () => goTo(to) }, el('span', {}, label), el('b', {}, String(value)), el('small', {}, note));
+  const activity = [...messages.map(m => [m.createdAt, `Message from ${m.name}`, 'inbox']), ...Object.keys(c).flatMap(k => c[k].filter(x => x.updatedAt).map(x => [x.updatedAt, `${itemTitle(x)}: ${x.updatedAt === x.createdAt ? 'added to' : 'changed in'} ${SECTIONS[k].label}`, k])), ...data.media.map(a => [a.createdAt, `File uploaded: ${a.filename}`, 'media'])].filter(a => a[0]).sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 8);
+  const shown = messages.filter(m => m.status === 'new' || m.id === openId).slice(0, 4);
+  list.replaceChildren(el('div', { class: 'stats' }, stat('Unread', unread.length, 'waiting for you', 'inbox'), stat('New messages', fresh, 'since your last visit', 'inbox'), stat('All messages', messages.length, `${messages.filter(m => m.status === 'archived').length} archived`, 'inbox'), stat('Projects', c.projects.length, `${pub('projects')} published`, 'projects'), stat('Certificates', pub('certificates'), `published of ${c.certificates.length}`, 'certificates'), stat('Internships', c.internships.length, `${pub('internships')} published`, 'internships'), stat('Resume', data.resumeStatus, data.profile.resumeUpdated ? formatDate(data.profile.resumeUpdated) : 'status', 'resume')),
+    el('div', { class: 'home-cols' }, el('section', {}, el('h3', {}, unread.length ? 'Unread messages' : 'Messages'), alertsNote(), ...(shown.length ? shown.map(messageRow) : [el('p', { class: 'empty' }, messages.length ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')])),
+      el('section', {}, el('h3', {}, 'Recent activity'), activity.length ? el('ul', { class: 'activity' }, activity.map(([t, text, to]) => el('li', {}, el('button', { type: 'button', onclick: () => goTo(to) }, text), el('time', { datetime: t }, ago(t))))) : el('p', { class: 'empty' }, 'Your changes will be listed here.'))));
+}
+const alertsNote = () => messages.emailConfigured ? '' : el('p', { class: 'note' }, 'Email alerts are off because RESEND_API_KEY is not set on the server. Messages still arrive here.');
+const drawMessages = () => { if (def().kind === 'home') renderHome(); else if (def().kind === 'inbox') renderInbox(); };
+
 /* Inbox */
-async function loadMessages() { try { const r = await api('/api/messages'); messages = r.messages; messages.emailConfigured = r.emailConfigured; setUnread(messages.filter(m => m.status === 'new').length); } catch (e) { if (e.status === 401) return fail(e); messages = null; if (def().kind === 'inbox') list.replaceChildren(el('div', { class: 'empty' }, el('p', {}, 'Your messages could not be loaded. ' + e.message), button('Try again', renderInbox))); return; } if (def().kind === 'inbox') renderInbox(); }
-async function setStatus(m, status) { try { await api(`/api/messages/${m.id}`, 'PUT', { status }); m.status = status; setUnread(messages.filter(x => x.status === 'new').length); renderInbox(); return true; } catch (e) { fail(e); return false; } }
+async function loadMessages() { try { const r = await api('/api/messages'); messages = r.messages; messages.emailConfigured = r.emailConfigured; setUnread(messages.filter(m => m.status === 'new').length); } catch (e) { if (e.status === 401) return fail(e); messages = null; if (/^(inbox|home)$/.test(def().kind)) list.replaceChildren(el('div', { class: 'empty' }, el('p', {}, 'Your messages could not be loaded. ' + e.message), button('Try again', drawMessages))); return; } drawMessages(); }
+async function setStatus(m, status) { try { await api(`/api/messages/${m.id}`, 'PUT', { status }); m.status = status; setUnread(messages.filter(x => x.status === 'new').length); drawMessages(); return true; } catch (e) { fail(e); return false; } }
 const when = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function renderInbox() {
   if (!messages) { list.replaceChildren(el('div', { class: 'skeleton', role: 'status' }, el('span', { class: 'vh' }, 'Loading messages'))); return loadMessages(); }
   const views = { inbox: ['Inbox', m => m.status !== 'archived'], unread: ['Unread', m => m.status === 'new'], archived: ['Archived', m => m.status === 'archived'] }, shown = messages.filter(m => views[box][1](m) || m.id === openId && box === 'unread');
   const tabs = el('div', { class: 'inbox-tabs' }, Object.entries(views).map(([k, [label, test]]) => el('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(k === box), onclick: () => { box = k; openId = null; renderInbox(); } }, `${label} (${messages.filter(test).length})`)), button('Refresh', () => { messages = null; renderInbox(); }));
-  list.replaceChildren(tabs, !messages.emailConfigured ? el('p', { class: 'note' }, 'Email alerts are off because RESEND_API_KEY is not set on the server. Messages still arrive here.') : '', ...(shown.length ? shown.map(messageRow) : [el('p', { class: 'empty' }, box === 'archived' ? 'No archived messages.' : box === 'unread' ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')]));
+  list.replaceChildren(tabs, alertsNote(), ...(shown.length ? shown.map(messageRow) : [el('p', { class: 'empty' }, box === 'archived' ? 'No archived messages.' : box === 'unread' ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')]));
 }
 function messageRow(m) {
   const open = m.id === openId, subject = m.subject || '(No subject)';
-  const toggle = async () => { openId = open ? null : m.id; if (!open && m.status === 'new') { if (await setStatus(m, 'read')) return; } renderInbox(); };
+  const toggle = async () => { openId = open ? null : m.id; if (!open && m.status === 'new') { if (await setStatus(m, 'read')) return; } drawMessages(); };
   return el('article', { class: 'message' + (m.status === 'new' ? ' new' : '') }, el('button', { type: 'button', class: 'message-head', 'aria-expanded': String(open), onclick: toggle }, el('strong', {}, m.name), el('time', { datetime: m.createdAt }, when(m.createdAt)), el('span', {}, subject), !open && el('small', {}, m.message.slice(0, 140))),
     open && el('div', { class: 'message-body' }, el('p', { class: 'meta' }, m.email), el('p', { class: 'message-text' }, m.message),
       el('div', { class: 'entry-actions' }, el('a', { class: 'btn p sm', href: `mailto:${encodeURIComponent(m.email).replace('%40', '@')}?subject=${encodeURIComponent('Re: ' + (m.subject || 'your message'))}` }, 'Reply by email'),
@@ -109,19 +139,19 @@ function messageRow(m) {
 }
 async function removeMessage(m) {
   if (!confirm(`Delete the message from ${m.name}? This cannot be undone.`)) return;
-  try { await api(`/api/messages/${m.id}`, 'DELETE'); messages.splice(messages.indexOf(m), 1); openId = null; setUnread(messages.filter(x => x.status === 'new').length); renderInbox(); flash('Message deleted.'); } catch (e) { fail(e); }
+  try { await api(`/api/messages/${m.id}`, 'DELETE'); messages.splice(messages.indexOf(m), 1); openId = null; setUnread(messages.filter(x => x.status === 'new').length); drawMessages(); flash('Message deleted.'); } catch (e) { fail(e); }
 }
-onUnread(n => { if (!data || studio.hidden) return; const known = messages?.filter(m => m.status === 'new').length; if (messages && n !== known) { messages = null; if (def().kind === 'inbox') renderInbox(); } const s = $('studioNav').querySelector('button'); s?.querySelector('small')?.remove(); if (n) s?.append(el('small', { class: 'new' }, String(n))); });
+onUnread(n => { if (!data || studio.hidden) return; const known = messages?.filter(m => m.status === 'new').length; if (messages && n !== known) { messages = null; drawMessages(); } const s = $('studioNav').querySelectorAll('button')[1]; s?.querySelector('small')?.remove(); if (n) s?.append(el('small', { class: 'new' }, String(n))); });
 
 /* Preview of unsaved changes on the real page */
 const PREVIEW_AT = { profile: 'home', website: 'home', socialLinks: 'links', projects: 'projects', certificates: 'certs', internships: 'intern', skills: 'skills', education: 'edu', achievements: 'achievements', resume: 'resume' };
 async function preview() {
-  const v = values(), key = section; for (const [k, , type] of def().fields) if (type === 'url' && v[k] && !/^[a-z][a-z0-9+.-]*:/i.test(v[k])) v[k] = 'https://' + v[k].trim();
+  clearErrors();
+  const v = values(), key = section;
   try {
-    const c = await api('/api/content'), file = id => data.media.find(a => a.id === id) || null;
-    if (def().kind === 'profile') { Object.assign(c, v); if (key === 'resume') c.resume = v.resumeUrl ? file(v.resumeMediaId) || { url: v.resumeUrl } : null; }
-    else { const item = { ...editing, ...v, id: editing.id || 'preview', document: v.mediaId ? file(v.mediaId) : null }, all = c[key] || [], i = all.findIndex(x => x.id === item.id); if (i < 0) all.push(item); else all[i] = item; c[key] = key === 'socialLinks' ? all.filter(x => x.active !== false) : all; }
-    renderPublic(c); previewing = true; $('previewBar').hidden = false; dlg.close(); $(PREVIEW_AT[key]).scrollIntoView({ behavior: 'auto' }); $('previewBack').focus({ preventScroll: true });
+    checkUrls(v); if (key === 'resume') v.resumeHidden = '';
+    renderPublic(await api('/api/preview', 'POST', def().kind === 'profile' ? { data: v } : { section: key, id: editing.id, data: v }));
+    previewing = true; $('previewBar').hidden = false; dlg.close(); $(PREVIEW_AT[key]).scrollIntoView({ behavior: 'auto' }); $('previewBack').focus({ preventScroll: true });
   } catch (e) { fail(e); }
 }
 let previewing = false;
@@ -132,13 +162,27 @@ async function move(id, to) {
   const key = section, ids = data.collections[key].map(x => x.id), from = ids.indexOf(id); if (from < 0) return; ids.splice(to, 0, ids.splice(from, 1)[0]);
   try { data.collections[key] = (await api(`/api/reorder/${key}`, 'PUT', { ids })).items; if (section === key) renderList(); flash('Order saved.'); syncPublic(); } catch (e) { fail(e); }
 }
+const clearErrors = () => { form.querySelectorAll('.field-error').forEach(e => e.remove()); form.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid')); };
+// Shown after publishing: the page behind has already been drawn again from the server's answer.
+const seeIt = key => toast('Published', ['View on page', () => { dlg.close(); $(PREVIEW_AT[key]).scrollIntoView({ behavior: 'auto' }); }]);
 const syncPublic = () => refreshPublic().catch(() => flash('Saved, but the page behind Owner Studio could not be refreshed. Reload to see the change.', true));
 
-function values() { const out = {}; for (const [k, , type] of def().fields) out[k] = type === 'check' ? form.elements[k].checked : form.elements[k].value; for (const u of def().uploads || []) for (const k of [u.url, u.id].filter(Boolean)) out[k] = form.elements[k].value; return out; }
+function values() { const out = {}; for (const [k, , type] of def().fields) out[k] = type === 'check' ? form.elements[k].checked : form.elements[k].value; for (const u of def().uploads || []) for (const k of keysOf(u)) out[k] = form.elements[k].value; return out; }
+const keysOf = u => [u.url, u.id, u.set, u.original].filter(Boolean);
+// Catches typing mistakes in addresses before anything is sent. The server checks again.
+function checkUrls(v) {
+  for (const [k, label, type] of def().fields) {
+    if (type !== 'url' || !v[k].trim()) continue; const raw = v[k].trim(), full = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(raw) ? raw : 'https://' + raw.replace(/^\/\//, ''); let u;
+    try { u = new URL(full); } catch { throw new ApiError(`${label}: this is not a valid web address. Example: https://github.com/username`, { field: k }); }
+    if (u.protocol !== 'https:') throw new ApiError(u.protocol === 'http:' ? `${label}: use a secure address that starts with https://` : `${label}: “${u.protocol}” links are not allowed. Use an https:// address.`, { field: k });
+    if (!/^[^.].*\.[^.]+$/.test(u.hostname)) throw new ApiError(`${label}: the address needs a full domain, for example https://example.com`, { field: k });
+  }
+}
 function renderEditor() {
   const s = def(), item = editing, isProfile = s.kind === 'profile'; form.hidden = false;
   const fields = s.fields.map(([key, label, type = 'text', hint, options, initial = false]) => {
     if (type === 'check') { const box = el('input', { type: 'checkbox', id: 'edit_' + key, name: key }); box.checked = item[key] ?? initial; return el('div', { class: 'field check' }, el('label', { for: 'edit_' + key }, box, label), hint && el('small', {}, hint)); }
+    if (type === 'tech') { const t = data.catalog.fields[key]; return el('div', { class: 'field' }, el('label', { for: 'edit_' + key }, t.label), techPicker({ id: 'edit_' + key, name: key, value: item[key], suggest: t.suggest, all: data.catalog.all }), key === 'technologies' && el('small', {}, 'Everything you pick here also appears in Skills once the project is published.')); }
     const id = 'edit_' + key, value = item[key] || '', props = { id, name: key };
     let control;
     if (type === 'textarea') control = el('textarea', { ...props, rows: key === 'intro' ? 10 : 4 });
@@ -158,31 +202,45 @@ function renderEditor() {
 form.onsubmit = e => e.preventDefault(); form.oninput = e => { dirty = true; e.target.removeAttribute?.('aria-invalid'); e.target.closest?.('.field')?.querySelector('.field-error')?.remove(); };
 
 function uploadField(u, item) {
-  const url = el('input', { type: 'hidden', name: u.url }), id = u.id && el('input', { type: 'hidden', name: u.id }), status = el('small', { role: 'status' }), preview = el('div', { class: 'upload-preview' });
-  url.value = item[u.url] || ''; if (id) id.value = item[u.id] || '';
+  const hidden = Object.fromEntries(keysOf(u).map(k => { const h = el('input', { type: 'hidden', name: k }); h.value = item[k] || ''; return [k, h]; })), url = hidden[u.url], status = el('small', { role: 'status' }), preview = el('div', { class: 'upload-preview' });
   const input = el('input', { type: 'file', id: 'up_' + u.url, accept: u.accept, multiple: !!u.multiple });
-  const drop = url0 => { url.value = u.multiple ? url.value.split('\n').filter(x => x !== url0).join('\n') : ''; if (id) id.value = ''; dirty = true; status.textContent = 'Removed. Save to apply. The file itself stays under Files.'; show(); };
+  const drop = one => { if (u.multiple) url.value = url.value.split('\n').filter(x => x !== one).join('\n'); else for (const h of Object.values(hidden)) h.value = ''; dirty = true; status.textContent = 'Removed. Save to apply. The file itself stays under Files.'; show(); };
   function show(file) {
     const urls = url.value.split('\n').filter(Boolean); if (!urls.length && !file) return preview.replaceChildren();
     if (u.multiple) return preview.replaceChildren(...urls.map(x => el('div', { class: 'thumb' }, el('img', { src: x, alt: '' }), button('Remove', () => drop(x)))));
     const asset = data.media.find(a => a.url === url.value), box = el('div', { class: 'upload-page' }), doc = file ? { url: URL.createObjectURL(file), mimeType: mimeOf(file), file } : { url: url.value, mimeType: asset?.mimeType };
-    preview.replaceChildren(box, el('div', { class: 'entry-actions' }, url.value && button('Open full size', () => openViewer([{ url: url.value, mimeType: asset?.mimeType, title: asset?.filename || u.label }])), url.value && button('Remove file', () => drop())));
+    preview.replaceChildren(box, el('div', { class: 'entry-actions' }, url.value && button('Open full size', () => openViewer([{ url: url.value, mimeType: asset?.mimeType, title: asset?.filename || u.label }])), u.original && hidden[u.original].value && button('Adjust position', adjust), url.value && button('Remove file', () => drop())));
     showPreview(box, doc, { alt: 'File preview', width: 480 });
   }
+  const send = async file => { const asset = await upload(file, u.accept, p => { status.textContent = `Uploading ${file.name}: ${p}%`; }); data.media.unshift(asset); return asset; };
+  // The original file is kept as it is; the page uses the cropped copies, one per screen size.
+  async function place(file, originalUrl) {
+    const sizes = await cropImage(file, { ...u.crop, label: u.label }); if (!sizes) { status.textContent = 'Nothing was changed.'; return false; }
+    show(sizes.at(-1).file); const original = originalUrl || (await send(file)).url, done = []; for (const s of sizes) done.push({ ...s, asset: await send(s.file) });
+    const best = done.at(-1).asset; url.value = best.url; if (u.id) hidden[u.id].value = best.id; if (u.set) hidden[u.set].value = done.map(d => `${d.asset.url} ${d.width}w`).filter(x => /^\S+ \d{2,4}w$/.test(x)).join(', '); hidden[u.original].value = original; return true;
+  }
+  async function busy(name, work) {
+    uploading++; setBusy();
+    try { await work(); } catch (e) { show(); status.textContent = ''; fail(e.status === 401 ? e : new ApiError(`${name}: ${e.message}`, { field: u.url })); } finally { uploading--; input.value = ''; setBusy(); }
+  }
+  const adjust = () => busy(u.label, async () => { const r = await fetch(hidden[u.original].value); if (!r.ok) throw new Error('the original photo could not be loaded.'); const b = await r.blob(), asset = data.media.find(a => a.url === hidden[u.original].value); if (await place(new File([b], asset?.filename || 'photo', { type: asset?.mimeType || b.type }), hidden[u.original].value)) { dirty = true; show(); status.textContent = 'Position changed. Save to apply.'; } });
   input.onchange = async () => {
-    const files = [...input.files]; uploading++; setBusy(); let done = 0;
-    for (let file of files) try {
-      // Position first; the file is checked before that so a wrong one is refused straight away.
-      if (u.crop && mimeOf(file) !== 'image/gif') { check(file, u.accept); file = await cropImage(file, { ...u.crop, label: u.label }); if (!file) { status.textContent = 'Nothing was uploaded.'; break; } }
-      if (!u.multiple) show(file); status.textContent = `Uploading ${file.name}…`;
-      const asset = await upload(file, u.accept, p => { status.textContent = `Uploading ${file.name}: ${p}%`; }); data.media.unshift(asset); done++;
-      url.value = u.multiple ? [url.value, asset.url].filter(Boolean).join('\n') : asset.url; if (id) id.value = asset.id; dirty = true; show();
-      if (section === 'certificates' && form.elements.title && !form.elements.title.value) form.elements.title.placeholder = asset.filename.replace(/\.\w+$/, '');
-      status.textContent = `${done > 1 ? done + ' files' : file.name} uploaded. Save to apply.`;
-    } catch (e) { show(); status.textContent = ''; fail(e.status === 401 ? e : new ApiError(`${file.name}: ${e.message}`, { field: u.url })); break; }
-    uploading--; input.value = ''; setBusy();
+    let done = 0;
+    for (const file of [...input.files]) {
+      let ok = true;
+      await busy(file.name, async () => {
+        ok = false; status.textContent = ''; check(file, u.accept); const still = mimeOf(file) !== 'image/gif';
+        if (u.crop && still) { if (!await place(file)) return; }
+        else if (u.multiple && still) { const small = await optimise(file, 1920); await send(file); url.value = [url.value, (await send(small)).url].filter(Boolean).join('\n'); }
+        else { if (!u.multiple) show(file); const a = await send(file); if (u.multiple) url.value = [url.value, a.url].filter(Boolean).join('\n'); else { for (const h of Object.values(hidden)) h.value = ''; url.value = a.url; if (u.id) hidden[u.id].value = a.id; } }
+        ok = true; done++; dirty = true; show();
+        if (section === 'certificates' && form.elements.title && !form.elements.title.value) form.elements.title.placeholder = file.name.replace(/\.\w+$/, '');
+        status.textContent = `${done > 1 ? done + ' files' : file.name} uploaded. Save to apply.`;
+      });
+      if (!ok) break;
+    }
   };
-  show(); return el('div', { class: 'field upload-field' }, el('label', { for: 'up_' + u.url }, u.label), input, status, preview, url, id);
+  show(); return el('div', { class: 'field upload-field' }, el('label', { for: 'up_' + u.url }, u.label), input, status, preview, ...Object.values(hidden));
 }
 const setBusy = () => form.querySelectorAll('.editor-actions .btn').forEach(b => { b.disabled = uploading > 0; });
 const mimeOf = f => f.type || { pdf: PDF, jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[f.name.split('.').pop().toLowerCase()] || '';
@@ -209,15 +267,14 @@ async function upload(file, accept, progress) {
   return readJson(x.status, x.getResponseHeader('content-type'), x.responseText);
 }
 async function save(publish) {
-  form.querySelectorAll('.field-error').forEach(e => e.remove()); form.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
-  const key = section, item = editing, v = values(); if (key === 'resume' && publish) v.resumeHidden = ''; form.querySelectorAll('.editor-actions .btn').forEach(b => { b.disabled = true; }); flash('Saving…');
+  clearErrors(); const key = section, item = editing, v = values(); try { checkUrls(v); } catch (e) { return fail(e); } if (key === 'resume' && publish) v.resumeHidden = ''; form.querySelectorAll('.editor-actions .btn').forEach(b => { b.disabled = true; }); flash('Saving…');
   try {
     if (def().kind === 'profile') { await api('/api/profile', 'POST', { profile: v, publish }); dirty = false; editing = null; data = await api('/api/studio'); render(); flash(publish ? 'Published. Visitors can see it now.' : 'Draft saved. Visitors still see the published version.'); }
     else {
       const saved = await api(`/api/items/${key}${item.id ? '/' + item.id : ''}`, item.id ? 'PUT' : 'POST', { ...v, published: publish }), items = data.collections[key], i = items.findIndex(x => x.id === saved.id);
-      if (i < 0) items.push(saved); else items[i] = saved; dirty = false; editing = null; render(); flash(publish ? 'Published. Visitors can see it now.' : 'Saved as a draft. Visitors cannot see it.');
+      if (i < 0) items.push(saved); else items[i] = saved; dirty = false; editing = null; await recount(key); render(); flash(publish ? 'Published. Visitors can see it now.' : 'Saved as a draft. Visitors cannot see it.');
     }
-    if (publish || item.published) syncPublic();
+    if (publish || item.published) await syncPublic(); if (publish) seeIt(key);
   } catch (e) { fail(e); } finally { setBusy(); }
 }
 async function hideResume() {
@@ -226,7 +283,7 @@ async function hideResume() {
 }
 async function removeItem(item) {
   if (!confirm(`Delete “${itemTitle(item)}”? This cannot be undone.`)) return; const key = section;
-  try { await api(`/api/items/${key}/${item.id}`, 'DELETE'); data.collections[key] = data.collections[key].filter(x => x.id !== item.id); if (editing?.id === item.id) { editing = null; dirty = false; } render(); flash('Deleted.'); syncPublic(); } catch (e) { fail(e); }
+  try { await api(`/api/items/${key}/${item.id}`, 'DELETE'); data.collections[key] = data.collections[key].filter(x => x.id !== item.id); if (editing?.id === item.id) { editing = null; dirty = false; } await recount(key); render(); flash('Deleted.'); syncPublic(); } catch (e) { fail(e); }
 }
 async function removeMedia(a) {
   if (!confirm(`Delete the file “${a.filename}”? This cannot be undone.`)) return;

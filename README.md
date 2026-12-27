@@ -21,6 +21,9 @@ A cinematic red-and-black portfolio with a responsive Owner Studio CMS. Node.js 
 
 ## Limitations
 
+- Skills are calculated from published projects plus your own skill entries every time they are read (`lib/skills.js`); nothing is copied. Known technologies, spelling variants and categories are in `lib/technologies.json`.
+- Uploaded photos keep their original. The page uses resized WebP copies made in the browser. The original's address is never included in public content.
+- `POST /api/preview` returns the public page with unsaved changes applied and stores nothing.
 - Messages always go to the inbox first. Email alerts need `RESEND_API_KEY` (see START_HERE.md); a failed alert never loses a message.
 - Messages use the `owner_messages` table from migration 003. Until it is applied they are kept in a private storage bucket, `portfolio-private`, which the server creates. The inbox reads both. `/api/health` reports which one is in use.
 - Video is linked through an external demo URL; video-file uploads are not supported.
