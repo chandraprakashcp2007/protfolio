@@ -1,4 +1,5 @@
 export const $ = id => document.getElementById(id);
+export const newId = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 export const safeUrl = u => typeof u === 'string' && /^(https:\/\/|\/api\/media\/file\/[0-9a-f-]{36}$)/i.test(u);
 
@@ -36,19 +37,21 @@ export async function readJson(status, contentType, text) {
 let csrf = null;
 export const setCsrf = t => { csrf = t; };
 export const getCsrf = () => csrf;
-// Reading is safe to repeat, so a read that gets no answer in time is tried again on its own. Writes are never repeated:
-// the first one may have been saved. Uploads have their own progress and do not pass through here.
-const READ_TRIES = [6000, 9000, 15000], WRITE_LIMIT = 45000;
-export async function api(url, method = 'GET', body) {
-  if (method !== 'GET') return request(url, method, body, WRITE_LIMIT);
-  for (let i = 0; ; i++) try { return await request(url, method, undefined, READ_TRIES[i]); } catch (e) { if (e.status !== 0 || i === READ_TRIES.length - 1) throw e; }
+// A read that gets no answer in time is tried again on its own, at most twice. Writes are not, because the first one may have
+// been saved; the exception is a write marked "again", which the server recognises as the same one (contact submissions).
+// Browsers reuse one connection per site, and when that connection dies every request on it hangs. "open" requests need no
+// sign-in, so their repeats go out without cookies, which makes the browser open a new connection.
+const TRIES = [6000, 9000, 15000], WRITE_LIMIT = 45000;
+export async function api(url, method = 'GET', body, { open = false, again = method === 'GET', onRetry } = {}) {
+  if (!again) return request(url, method, body, WRITE_LIMIT);
+  for (let i = 0; ; i++) try { return await request(url, method, body, TRIES[i], open && i % 2 ? 'omit' : 'same-origin'); } catch (e) { if (e.status !== 0 || i === TRIES.length - 1) throw e; onRetry?.(); }
 }
-async function request(url, method, body, limit) {
+async function request(url, method, body, limit, credentials = 'same-origin') {
   let r, text; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), limit);
   try {
-    r = await fetch(url, { method, signal: stop.signal, credentials: 'same-origin', cache: 'no-store', headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    r = await fetch(url, { method, signal: stop.signal, credentials, cache: 'no-store', headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
     text = await r.text();
-  } catch { throw new ApiError(!stop.signal.aborted ? 'Cannot reach the server. Check your internet connection and try again.' : method === 'GET' ? 'The server did not answer in time. Please try again.' : 'The server did not answer in time, so it is not confirmed that this was saved. Check before trying again.'); } finally { clearTimeout(timer); }
+  } catch { throw new ApiError(!stop.signal.aborted ? 'Cannot reach the server. Check your internet connection and try again.' : method === 'GET' || url === '/api/contact' ? 'The server did not answer in time. Please try again.' : 'The server did not answer in time, so it is not confirmed that this was saved. Check before trying again.'); } finally { clearTimeout(timer); }
   return readJson(r.status, r.headers.get('content-type'), text);
 }
 // "2026-03-01" -> "1 March 2026", "2026-03" -> "March 2026"; anything else is shown as written.

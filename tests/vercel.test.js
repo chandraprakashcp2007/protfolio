@@ -103,7 +103,7 @@ test('large files: signed upload, verification, redirect; fake content is refuse
   assert.equal((await fetch(s.uploadUrl, { method: 'PUT', body: bytes })).status, 200);
   const done = await call('/api/upload/complete', 'POST', { id: s.id, mimeType: 'application/pdf', filename: 'big.pdf' }); assert.equal(done.status, 201); assert.equal(done.data.size, size);
   assert.equal((await call('/api/upload/complete', 'POST', { id: s.id, mimeType: 'application/pdf' })).status, 409);
-  const r = await call(done.data.url, 'GET', undefined, {}); assert.equal(r.status, 302); assert.equal((await fetch(r.headers.get('location'))).status, 200);
+  assert.equal((await call(done.data.url, 'GET', undefined, {})).status, 404); const r = await call(done.data.url); assert.equal(r.status, 302); assert.equal((await fetch(r.headers.get('location'))).status, 200);
   const f = await sign(100); await fetch(f.uploadUrl, { method: 'PUT', body: '<script>alert(1)</script>' });
   assert.equal((await call('/api/upload/complete', 'POST', { id: f.id, mimeType: 'application/pdf' })).data.code, 'invalid_file');
   assert.equal((await fetch(`http://127.0.0.1:${MP}/storage/v1/object/public/portfolio-public/${f.id}.pdf`)).status, 404);
@@ -112,10 +112,10 @@ test('large files: signed upload, verification, redirect; fake content is refuse
 });
 const contact = (over = {}) => call('/api/contact', 'POST', { name: 'Visitor', email: 'visitor@example.com', message: 'Hello, I would like to talk.', ...over }, { 'x-forwarded-for': `10.0.0.${ip}` });
 test('contact: stored first, notified only after the provider confirms', async () => {
-  const ok = await contact({ subject: 'Project idea', message: 'Hello, I would like to talk. ' + 'x'.repeat(900) }); assert.deepEqual(ok.data, { ok: true, stored: true, notified: true }); assert.equal(mails.length, 1);
+  const ok = await contact({ subject: 'Project idea', message: 'Hello, I would like to talk. ' + 'x'.repeat(900) }); assert.deepEqual(ok.data, { ok: true, stored: true, duplicate: false }); assert.equal(mails.length, 1);
   assert.equal(mails[0].subject, 'NEW PORTFOLIO MESSAGE — CP'); assert.match(mails[0].text, /Subject: Project idea/); assert.match(mails[0].text, /\/#inbox/); assert.ok(mails[0].text.length < 1000);
   assert.deepEqual([mails[0].to, mails[0].reply_to, mails[0].auth], [['owner@example.com'], 'visitor@example.com', 'Bearer re_test_key']); assert.match(mails[0].text, /Hello, I would like/);
-  for (const mode of ['error', 'noid']) { resendMode = mode; const r = await contact(); assert.deepEqual(r.data, { ok: true, stored: true, notified: false }); assert.ok(!JSON.stringify(r.data).includes('re_test')); }
+  for (const mode of ['error', 'noid']) { resendMode = mode; const r = await contact(); assert.deepEqual(r.data, { ok: true, stored: true, duplicate: false }); assert.equal((await call('/api/messages')).data.messages[0].emailStatus, 'failed'); assert.ok(!JSON.stringify(r.data).includes('re_test')); }
   resendMode = 'ok';
 });
 test('contact: validation, honeypot, origin and rate limit', async () => {
@@ -128,7 +128,7 @@ test('contact: validation, honeypot, origin and rate limit', async () => {
 test('contact without a provider key keeps the message and claims no email', async () => {
   const { createApp } = require('../lib/app'), handle = createApp({ ...process.env, RESEND_API_KEY: '' }), s = http.createServer(handle); await new Promise(r => s.listen(0, '127.0.0.1', r));
   try { const U = `http://127.0.0.1:${s.address().port}`, r = await fetch(U + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'V', email: 'v@example.com', message: 'Hello, I would like to talk.' }) });
-    assert.deepEqual(await r.json(), { ok: true, stored: true, notified: false }); assert.ok((await call('/api/messages')).data.messages.some(m => m.email === 'v@example.com'));
+    assert.deepEqual(await r.json(), { ok: true, stored: true, duplicate: false }); assert.equal((await call('/api/messages')).data.messages.find(m => m.email === 'v@example.com').emailStatus, 'off');
   } finally { s.close(); s.closeAllConnections(); }
 });
 test('a damaged local content file is never overwritten', async () => {

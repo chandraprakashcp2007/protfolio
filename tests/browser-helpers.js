@@ -10,8 +10,8 @@ function pdf(text, pages = 1) {
   return Buffer.from(out + `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
 }
 async function start(port) {
-  const db = await mock(port + 1, 'key'), mails = [], state = { failMail: false };
-  const resend = http.createServer((q, r) => { let d = ''; q.on('data', c => d += c); q.on('end', () => { if (state.failMail) { r.writeHead(500); return r.end('{}'); } mails.push(JSON.parse(d)); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"m1"}'); }); });
+  const db = await mock(port + 1, 'key'), mails = [], state = { failMail: false, refused: 0 };
+  const resend = http.createServer((q, r) => { let d = ''; q.on('data', c => d += c); q.on('end', () => { if (state.failMail) { state.refused++; r.writeHead(500); return r.end('{}'); } mails.push(JSON.parse(d)); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"m1"}'); }); });
   await new Promise(r => resend.listen(port + 2, '127.0.0.1', r));
   const app = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: port, SUPABASE_URL: `http://127.0.0.1:${port + 1}`, SUPABASE_SERVICE_ROLE_KEY: 'key', OWNER_PASSWORD: PW, OWNER_PASSWORD_HASH: '', SESSION_SECRET: 'e'.repeat(40), NODE_ENV: 'test', RESEND_API_KEY: 're_x', RESEND_API_BASE: `http://127.0.0.1:${port + 2}`, CONTACT_TO_EMAIL: 'owner@example.com' } });
   await new Promise(r => app.stdout.once('data', r));

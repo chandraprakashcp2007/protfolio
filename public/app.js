@@ -1,4 +1,4 @@
-import { $, el, api, extLink, safeUrl, downloadUrl, formatDate, formatRange, reducedMotion } from './js/util.js';
+import { newId, $, el, api, extLink, safeUrl, downloadUrl, formatDate, formatRange, reducedMotion } from './js/util.js';
 import { initNeural } from './js/neural.js';
 import { initLlm } from './js/llm.js';
 import { initChip, skillBoard, skillGroupsFrom } from './js/chip.js';
@@ -111,11 +111,12 @@ export function renderPublic(c) {
   $('contactList').replaceChildren(...contact.filter(([, v]) => v).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
   buildDots();
 }
-export const refreshPublic = () => api('/api/content').then(c => { renderPublic(c); $('loadNote').hidden = true; });
+export const refreshPublic = () => api('/api/content', 'GET', undefined, { open: true }).then(c => { renderPublic(c); $('loadNote').hidden = true; });
 const firstLoad = () => refreshPublic().catch(e => { console.warn('Content could not be loaded:', e.message); $('loadNote').hidden = false; });
 $('loadRetry').onclick = firstLoad; firstLoad();
 
 /* ---------- Contact ---------- */
+let submission = '';
 $('cf').onsubmit = async e => {
   e.preventDefault(); const form = e.target, status = $('cfStatus'), button = $('cfSend'), data = Object.fromEntries(new FormData(form));
   const say = (text, kind, mail) => { status.className = 'form-status ' + kind; status.replaceChildren(text, ...(mail && contactEmail ? [' ', el('a', { href: `mailto:${contactEmail}?subject=${encodeURIComponent(data.subject || 'Portfolio message from ' + data.name)}&body=${encodeURIComponent(data.message)}` }, 'Open in your email app')] : [])); };
@@ -124,10 +125,13 @@ $('cf').onsubmit = async e => {
   if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); return say(bad.name === 'email' && bad.value ? 'Enter a valid email address.' : `Please fill in your ${bad.name}.`, 'error'); }
   button.disabled = true; button.classList.add('busy'); say('Sending…', '');
   try {
-    const sent = await api('/api/contact', 'POST', data); 
+    
+    // One id per message, kept until it is confirmed: sending again can never store it twice.
+    data.submissionId = submission ||= newId();
+    await api('/api/contact', 'POST', data, { open: true, again: true, onRetry: () => say('The connection is slow. Still sending…', '') }); submission = ''; 
     form.reset();
-    // The confirmation screen is for messages the server has stored. If only the email went out, a plain line says so.
-    if (sent.stored) { say('', ''); form.hidden = true; $('cfDone').hidden = false; $('cfDone').focus({ preventScroll: true }); $('cfDone').scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' }); } else say('Your message was sent by email. Thank you.', 'ok');
+    // The server answers only after it has stored the message and read it back.
+    say('', ''); form.hidden = true; $('cfDone').hidden = false; $('cfDone').focus({ preventScroll: true }); $('cfDone').scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   }
   catch (x) { const f = x.field && form.elements[x.field]; if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); } say(x.message, 'error', !x.field); }
   finally { button.disabled = false; button.classList.remove('busy'); }

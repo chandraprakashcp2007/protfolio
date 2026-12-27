@@ -7,11 +7,11 @@ const mock = require('./mock-supabase'), { boot } = require('./boot');
 const KEY = 'service-role-test-key';
 const send = (app, n) => app.call('/api/contact', 'POST', { name: 'Visitor ' + n, email: 'v@example.com', subject: 'Subject ' + n, message: 'Hello "there" 🚀 தமிழ் number ' + n }, {});
 async function journey(app) {
-  for (const n of [1, 2]) { const r = await send(app, n); assert.deepEqual(r.data, { ok: true, stored: true, notified: false }); await new Promise(r => setTimeout(r, 5)); }
+  for (const n of [1, 2]) { const r = await send(app, n); assert.deepEqual(r.data, { ok: true, stored: true, duplicate: false }); await new Promise(r => setTimeout(r, 5)); }
   const { messages } = (await app.call('/api/messages')).data; assert.deepEqual(messages.map(m => [m.name, m.status]), [['Visitor 2', 'new'], ['Visitor 1', 'new']]); assert.equal(messages[1].message, 'Hello "there" 🚀 தமிழ் number 1');
   const id = messages[0].id, unread = async () => (await app.call('/api/messages/unread')).data.unread; assert.equal(await unread(), 2);
   for (const [status, n] of [['read', 1], ['read', 1], ['archived', 1], ['new', 2], ['read', 1]]) { assert.equal((await app.call('/api/messages/' + id, 'PUT', { status })).status, 200); assert.equal(await unread(), n); }
-  assert.equal((await app.call('/api/messages/' + id, 'PUT', { status: 'x' })).status, 400); assert.equal((await app.call('/api/messages/nope', 'DELETE')).status, 400);
+  assert.equal((await app.call('/api/messages/' + id, 'PUT', { status: 'x' })).status, 400); assert.equal((await app.call('/api/messages/nope', 'DELETE')).status, 400); assert.equal((await app.call('/api/health')).data.inboxWritable, true);
   assert.equal((await app.call('/api/messages/' + id, 'DELETE')).status, 200); assert.equal((await app.call('/api/messages/' + id, 'DELETE')).status, 404); assert.equal((await app.call('/api/messages')).data.messages.length, 1);
   for (const [u, m] of [['/api/messages', 'GET'], ['/api/messages/unread', 'GET'], ['/api/messages/' + messages[1].id, 'PUT'], ['/api/messages/' + messages[1].id, 'DELETE']]) assert.equal((await app.call(u, m, m === 'PUT' ? { status: 'read' } : undefined, {})).status, 401, u);
   assert.ok(!JSON.stringify((await app.call('/api/content', 'GET', undefined, {})).data).includes('Visitor 1'));
@@ -21,13 +21,13 @@ test('inbox in private storage while the messages table does not exist', async (
   const db = await mock(3498, KEY), app = await boot({ SUPABASE_URL: 'http://127.0.0.1:3498', SUPABASE_SERVICE_ROLE_KEY: KEY });
   try { assert.equal((await app.call('/api/health')).data.inbox, 'private-storage'); await journey(app); assert.equal(db.lastBucket.public, false); const { id } = (await app.call('/api/messages')).data.messages[0]; assert.ok(!(await fetch(`http://127.0.0.1:3498/storage/v1/object/public/portfolio-private/new/${id}.json`)).ok); } finally { app.stop(); db.close(); }
 });
-test('inbox in the database table once migration 003 is applied', async () => {
+test('inbox in the database table once the migration is applied', async () => {
   const db = await mock(3497, KEY, { messagesTable: true }), app = await boot({ SUPABASE_URL: 'http://127.0.0.1:3497', SUPABASE_SERVICE_ROLE_KEY: KEY });
   try { assert.equal((await app.call('/api/health')).data.inbox, 'database'); assert.equal(db.lastBucket, undefined); await journey(app); } finally { app.stop(); db.close(); }
 });
-test('nothing is reported as sent when storage and email both fail', async () => {
+test('a storage failure is a real error, never a success', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-msg-')), app = await boot({ DATA_DIR: dir });
-  try { fs.writeFileSync(path.join(dir, 'messages.json'), '{broken'); const r = await send(app, 1); assert.equal(r.status, 502); assert.equal(r.data.code, 'delivery_failed'); assert.equal(fs.readFileSync(path.join(dir, 'messages.json'), 'utf8'), '{broken'); } finally { app.stop(); fs.rmSync(dir, { recursive: true }); }
+  try { fs.writeFileSync(path.join(dir, 'messages.json'), '{broken'); const r = await send(app, 1); assert.equal(r.status, 503); assert.equal(r.data.code, 'not_saved'); assert.equal(fs.readFileSync(path.join(dir, 'messages.json'), 'utf8'), '{broken'); } finally { app.stop(); fs.rmSync(dir, { recursive: true }); }
 });
 test('new fields, inactive links and an unpublished resume', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-msg-')), app = await boot({ DATA_DIR: dir }), pub = async () => (await app.call('/api/content', 'GET', undefined, {})).data;

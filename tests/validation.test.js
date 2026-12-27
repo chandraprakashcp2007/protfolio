@@ -48,6 +48,6 @@ test('Gallery, contact and filenames', () => {
   rejects(() => validateRecord(COLLECTIONS.projects, { title: 'x', images: 'javascript:1' }), /not allowed/, 'images');
   assert.equal(validateContact({ name: 'A\r\nBcc: x@y.z', email: 'a@b.co', message: 'Hello there, friend' }).name, 'A Bcc: x@y.z');
   rejects(() => validateContact({ name: 'A', email: 'a@b.co>,<x@y.z', message: 'Hello there, friend' }), /valid contact email/, 'email');
-  rejects(() => validateContact({ name: 'A', email: 'a@b.co', message: 'hi' }), /too short/, 'message');
+  assert.equal(validateContact({ name: 'A', email: 'a@b.co', message: ' Hi ' }).message, 'Hi'); rejects(() => validateContact({ name: 'A', email: 'a@b.co', message: ' \n ' }), /required/, 'message');
   assert.equal(cleanFilename('..\\..\\etc/my "résumé".pdf', 'pdf'), 'my "résumé".pdf'); assert.equal(cleanFilename('', 'pdf'), 'upload.pdf');
 });

@@ -1,4 +1,4 @@
-import { $, el, api, readJson, ApiError, getCsrf, setCsrf, formatDate, reducedMotion } from './util.js';
+import { newId, $, el, api, readJson, ApiError, getCsrf, setCsrf, formatDate, reducedMotion } from './util.js';
 import { SKILL_CATEGORIES } from './chip.js';
 import { showPreview, openViewer } from './viewer.js';
 import { cropImage, optimise } from './crop.js';
@@ -41,7 +41,7 @@ function fail(e) {
 // "New since your last visit" compares with the previous time Owner Studio was opened in this browser.
 function visit() { try { lastVisit = localStorage.getItem('cp-last-visit') || ''; localStorage.setItem('cp-last-visit', new Date().toISOString()); } catch { /* storage blocked: everything counts as new */ } }
 async function load() { visit(); data = await api('/api/studio'); lf.hidden = true; studio.hidden = false; $('lo').hidden = false; render(); startWatch(openInbox); }
-const goTo = key => { if (key === section || !canLeave()) return; section = key; editing = null; dirty = false; $('studioSearch').value = ''; flash(''); render(); };
+const goTo = key => { if (key === section || !canLeave()) return; section = key; limit = STEP; editing = null; dirty = false; $('studioSearch').value = ''; flash(''); render(); };
 export async function openStudio(options) {
   ({ refresh: refreshPublic, render: renderPublic, openInbox } = options); endPreview(); if (!dlg.open) dlg.showModal();
   if (!studio.hidden && data) { if (options.section) { if (options.section === section) { messages = null; render(); } else goTo(options.section); } return; }
@@ -65,7 +65,8 @@ function render() {
 }
 $('studioSearch').oninput = renderList; $('studioFilter').onchange = renderList; $('studioSort').onchange = renderList;
 $('studioAdd').onclick = () => { if (canLeave()) edit({}); };
-function edit(item) { editing = { ...item }; dirty = false; flash(''); renderEditor(); form.scrollIntoView({ block: 'nearest' }); form.querySelector('input:not([type=hidden]),textarea')?.focus(); }
+// Fixed when the editor opens, so saving again after a lost answer cannot add the entry twice.
+function edit(item) { editing = { ...item, ...(item.id ? {} : { newId: newId() }) }; dirty = false; flash(''); renderEditor(); form.scrollIntoView({ block: 'nearest' }); form.querySelector('input:not([type=hidden]),textarea')?.focus(); }
 
 function renderList() {
   if (def().kind === 'profile') return list.replaceChildren();
@@ -77,12 +78,12 @@ function renderList() {
   const quick = [...quickLinks(), ...projectSkills()];
   if (!items.length) return list.replaceChildren(...quick, el('p', { class: 'empty' }, all.length ? 'Nothing matches this search or filter.' : `Nothing here yet. Use “Add ${def().one}” to create the first one.`));
   const movable = manual && items.length === all.length && all.length > 1;
-  list.replaceChildren(...quick, ...items.map((item, i) => {
+  list.replaceChildren(...quick, ...items.slice(0, limit).map((item, i) => {
     const row = el('article', { class: 'studio-entry' }, el('strong', {}, itemTitle(item)), el('span', { class: 'pill' + (item.published ? ' published' : '') }, item.published ? 'Published' : 'Draft'), el('small', {}, [item.url || item.issuer || item.company || item.category || item.degree || item.summary || item.description, formatDate(item.issueDate || item.date), section === 'skills' && usedIn(item.name)].filter(Boolean).join(' · ')),
       el('div', { class: 'entry-actions' }, button('Edit', () => { if (canLeave()) edit(item); }), button(item.published ? 'Unpublish' : 'Publish', () => setPublished(item)), button('Delete', () => removeItem(item)), movable && el('button', { type: 'button', class: 'btn sm', disabled: i === 0, 'aria-label': `Move ${itemTitle(item)} up`, onclick: () => move(item.id, i - 1) }, '↑'), movable && el('button', { type: 'button', class: 'btn sm', disabled: i === items.length - 1, 'aria-label': `Move ${itemTitle(item)} down`, onclick: () => move(item.id, i + 1) }, '↓')));
     if (movable) { row.draggable = true; row.ondragstart = e => e.dataTransfer.setData('text/plain', item.id); row.ondragover = e => e.preventDefault(); row.ondrop = e => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (id !== item.id) move(id, i); }; }
     return row;
-  }));
+  }), more(items.length, renderList));
 }
 async function setPublished(item) {
   if (editing?.id === item.id && !canLeave()) return; const key = section, items = data.collections[key];
@@ -112,7 +113,7 @@ function renderHome() {
   const stat = (label, value, note, to) => el('button', { type: 'button', class: 'stat' + (label === 'Unread' && value ? ' alert' : ''), onclick: () => goTo(to) }, el('span', {}, label), el('b', {}, String(value)), el('small', {}, note));
   const activity = [...messages.map(m => [m.createdAt, `Message from ${m.name}`, 'inbox']), ...Object.keys(c).flatMap(k => c[k].filter(x => x.updatedAt).map(x => [x.updatedAt, `${itemTitle(x)}: ${x.updatedAt === x.createdAt ? 'added to' : 'changed in'} ${SECTIONS[k].label}`, k])), ...data.media.map(a => [a.createdAt, `File uploaded: ${a.filename}`, 'media'])].filter(a => a[0]).sort((a, b) => new Date(b[0]) - new Date(a[0])).slice(0, 8);
   const shown = messages.filter(m => m.status === 'new' || m.id === openId).slice(0, 4);
-  list.replaceChildren(el('div', { class: 'stats' }, stat('Unread', unread.length, 'waiting for you', 'inbox'), stat('New messages', fresh, 'since your last visit', 'inbox'), stat('All messages', messages.length, `${messages.filter(m => m.status === 'archived').length} archived`, 'inbox'), stat('Projects', c.projects.length, `${pub('projects')} published`, 'projects'), stat('Certificates', pub('certificates'), `published of ${c.certificates.length}`, 'certificates'), stat('Internships', c.internships.length, `${pub('internships')} published`, 'internships'), stat('Resume', data.resumeStatus, data.profile.resumeUpdated ? formatDate(data.profile.resumeUpdated) : 'status', 'resume')),
+  list.replaceChildren(el('div', { class: 'stats' }, stat('Unread', unread.length, 'waiting for you', 'inbox'), stat('New messages', fresh, 'since your last visit', 'inbox'), stat('All messages', messages.length, `${messages.filter(m => m.status === 'archived').length} archived`, 'inbox'), stat('Projects', c.projects.length, `${pub('projects')} published`, 'projects'), stat('Certificates', pub('certificates'), `published of ${c.certificates.length}`, 'certificates'), stat('Internships', c.internships.length, `${pub('internships')} published`, 'internships'), stat('Email alerts', messages.emailConfigured ? messages.filter(m => m.emailStatus === 'failed').length || 'On' : 'Off', messages.emailConfigured ? (messages.some(m => m.emailStatus === 'failed') ? 'failed, open the message to retry' : 'none failed') : 'not set up', 'inbox'), stat('Resume', data.resumeStatus, data.profile.resumeUpdated ? formatDate(data.profile.resumeUpdated) : 'status', 'resume')),
     el('div', { class: 'home-cols' }, el('section', {}, el('h3', {}, unread.length ? 'Unread messages' : 'Messages'), alertsNote(), ...(shown.length ? shown.map(messageRow) : [el('p', { class: 'empty' }, messages.length ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')])),
       el('section', {}, el('h3', {}, 'Recent activity'), activity.length ? el('ul', { class: 'activity' }, activity.map(([t, text, to]) => el('li', {}, el('button', { type: 'button', onclick: () => goTo(to) }, text), el('time', { datetime: t }, ago(t))))) : el('p', { class: 'empty' }, 'Your changes will be listed here.'))));
 }
@@ -120,20 +121,30 @@ const alertsNote = () => messages.emailConfigured ? '' : el('p', { class: 'note'
 const drawMessages = () => { if (def().kind === 'home') renderHome(); else if (def().kind === 'inbox') renderInbox(); };
 
 /* Inbox */
-async function loadMessages() { try { const r = await api('/api/messages'); messages = r.messages; messages.emailConfigured = r.emailConfigured; setUnread(messages.filter(m => m.status === 'new').length); } catch (e) { if (e.status === 401) return fail(e); messages = null; if (/^(inbox|home)$/.test(def().kind)) list.replaceChildren(el('div', { class: 'empty' }, el('p', {}, 'Your messages could not be loaded. ' + e.message), button('Try again', drawMessages))); return; } drawMessages(); }
+async function loadMessages() { try { const r = await api('/api/messages'); messages = r.messages; messages.truncated = r.truncated; messages.emailConfigured = r.emailConfigured; setUnread(messages.filter(m => m.status === 'new').length); } catch (e) { if (e.status === 401) return fail(e); messages = null; if (/^(inbox|home)$/.test(def().kind)) list.replaceChildren(el('div', { class: 'empty' }, el('p', {}, 'Your messages could not be loaded. ' + e.message), button('Try again', drawMessages))); return; } drawMessages(); }
 async function setStatus(m, status) { try { await api(`/api/messages/${m.id}`, 'PUT', { status }); m.status = status; setUnread(messages.filter(x => x.status === 'new').length); drawMessages(); return true; } catch (e) { fail(e); return false; } }
 const when = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function renderInbox() {
   if (!messages) { list.replaceChildren(el('div', { class: 'skeleton', role: 'status' }, el('span', { class: 'vh' }, 'Loading messages'))); return loadMessages(); }
   const views = { inbox: ['Inbox', m => m.status !== 'archived'], unread: ['Unread', m => m.status === 'new'], archived: ['Archived', m => m.status === 'archived'] }, shown = messages.filter(m => views[box][1](m) || m.id === openId && box === 'unread');
-  const tabs = el('div', { class: 'inbox-tabs' }, Object.entries(views).map(([k, [label, test]]) => el('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(k === box), onclick: () => { box = k; openId = null; renderInbox(); } }, `${label} (${messages.filter(test).length})`)), button('Refresh', () => { messages = null; renderInbox(); }));
-  list.replaceChildren(tabs, alertsNote(), ...(shown.length ? shown.map(messageRow) : [el('p', { class: 'empty' }, box === 'archived' ? 'No archived messages.' : box === 'unread' ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')]));
+  const tabs = el('div', { class: 'inbox-tabs' }, Object.entries(views).map(([k, [label, test]]) => el('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(k === box), onclick: () => { box = k; openId = null; limit = STEP; renderInbox(); } }, `${label} (${messages.filter(test).length})`)), button('Refresh', () => { messages = null; renderInbox(); }));
+  list.replaceChildren(tabs, alertsNote(), ...(shown.length ? [...shown.slice(0, limit).map(messageRow), more(shown.length, renderInbox), messages.truncated && shown.length <= limit ? el('p', { class: 'note' }, 'The newest messages are shown. Delete old ones to see earlier messages.') : ''] : [el('p', { class: 'empty' }, box === 'archived' ? 'No archived messages.' : box === 'unread' ? 'Everything is read.' : 'No messages yet. Messages from your contact form arrive here.')]));
 }
+const MAIL = { off: 'No email alert was sent', pending: 'Email alert is being sent', sent: 'Email alert sent', failed: 'Email alert failed' };
+const WHY = { invalid_key: 'Resend did not accept RESEND_API_KEY. Check the key in Vercel.', domain: 'Resend refused the sender or recipient. Verify your domain, or set CONTACT_TO_EMAIL to the address of your Resend account.', rate_limited: 'Resend is receiving too many requests. Try again in a minute.', quota: 'Your Resend sending quota is used up.', rejected: 'Resend refused this email. Check CONTACT_FROM_EMAIL and CONTACT_TO_EMAIL.', unavailable: 'Resend could not be reached or did not confirm the email.', no_address: 'There is no address to send to. Set CONTACT_TO_EMAIL or your contact email.' };
+function mailLine(m) {
+  const stuck = m.emailStatus === 'pending' && Date.now() - new Date(m.emailAt || m.createdAt) > 60000, retry = messages.emailConfigured && (m.emailStatus === 'failed' || m.emailStatus === 'off' || stuck);
+  const b = retry && button(m.emailStatus === 'off' ? 'Send alert' : 'Try again', async () => { b.disabled = true; b.textContent = 'Sending…'; try { Object.assign(m, await api(`/api/messages/${m.id}/notify`, 'POST', {})); drawMessages(); flash(m.emailStatus === 'sent' ? 'Email alert sent.' : 'The email alert failed again. The message is safe.', m.emailStatus !== 'sent'); } catch (e) { drawMessages(); fail(e); } });
+  return el('div', { class: 'mail ' + m.emailStatus }, el('b', {}, stuck ? 'Email alert was not confirmed' : MAIL[m.emailStatus]), m.emailStatus === 'failed' && el('span', {}, WHY[m.emailError] || WHY.unavailable), m.emailStatus === 'sent' && m.emailAt && el('span', {}, when(m.emailAt)), b);
+}
+// Long lists are drawn in steps.
+const STEP = 20; let limit = STEP;
+const more = (total, redraw) => total > limit ? el('button', { type: 'button', class: 'btn', onclick: () => { limit += STEP; redraw(); } }, `Show more (${total - limit} left)`) : '';
 function messageRow(m) {
   const open = m.id === openId, subject = m.subject || '(No subject)';
   const toggle = async () => { openId = open ? null : m.id; if (!open && m.status === 'new') { if (await setStatus(m, 'read')) return; } drawMessages(); };
   return el('article', { class: 'message' + (m.status === 'new' ? ' new' : '') }, el('button', { type: 'button', class: 'message-head', 'aria-expanded': String(open), onclick: toggle }, el('strong', {}, m.name), el('time', { datetime: m.createdAt }, when(m.createdAt)), el('span', {}, subject), !open && el('small', {}, m.message.slice(0, 140))),
-    open && el('div', { class: 'message-body' }, el('p', { class: 'meta' }, m.email), el('p', { class: 'message-text' }, m.message),
+    open && el('div', { class: 'message-body' }, el('p', { class: 'meta' }, [m.email, m.category].filter(Boolean).join(' · ')), el('p', { class: 'message-text' }, m.message), mailLine(m),
       el('div', { class: 'entry-actions' }, el('a', { class: 'btn p sm', href: `mailto:${encodeURIComponent(m.email).replace('%40', '@')}?subject=${encodeURIComponent('Re: ' + (m.subject || 'your message'))}` }, 'Reply by email'),
         m.status !== 'archived' && button('Mark as unread', async () => { openId = null; await setStatus(m, 'new'); }), button(m.status === 'archived' ? 'Move to inbox' : 'Archive', async () => { openId = null; if (await setStatus(m, m.status === 'archived' ? 'read' : 'archived')) flash(m.status === 'archived' ? 'Archived.' : 'Moved to inbox.'); }), button('Delete', () => removeMessage(m)))));
 }
@@ -271,7 +282,7 @@ async function save(publish) {
   try {
     if (def().kind === 'profile') { await api('/api/profile', 'POST', { profile: v, publish }); dirty = false; editing = null; data = await api('/api/studio'); render(); flash(publish ? 'Published. Visitors can see it now.' : 'Draft saved. Visitors still see the published version.'); }
     else {
-      const saved = await api(`/api/items/${key}${item.id ? '/' + item.id : ''}`, item.id ? 'PUT' : 'POST', { ...v, published: publish }), items = data.collections[key], i = items.findIndex(x => x.id === saved.id);
+      const saved = await api(`/api/items/${key}${item.id ? '/' + item.id : ''}`, item.id ? 'PUT' : 'POST', { ...v, ...(item.id ? {} : { id: item.newId }), published: publish }), items = data.collections[key], i = items.findIndex(x => x.id === saved.id);
       if (i < 0) items.push(saved); else items[i] = saved; dirty = false; editing = null; await recount(key); render(); flash(publish ? 'Published. Visitors can see it now.' : 'Saved as a draft. Visitors cannot see it.');
     }
     if (publish || item.published) await syncPublic(); if (publish) seeIt(key);

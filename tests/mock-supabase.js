@@ -37,7 +37,7 @@ module.exports = function start(port, key, { messagesTable = false } = {}) {
       if (req.method !== 'GET' && (req.headers.apikey !== key || req.headers.authorization !== 'Bearer ' + key)) return send(401, { message: 'bad key' });
       let data = Buffer.alloc(0); req.on('data', c => { data = Buffer.concat([data, c]); });
       return req.on('end', () => {
-        if (req.method === 'POST') { objects.set(path, data); return send(200, { Key: path }); }
+        if (req.method === 'POST') { if (objects.has(path) && req.headers['x-upsert'] !== 'true') return send(400, { statusCode: '409', error: 'Duplicate' }); objects.set(path, data); return send(200, { Key: path }); }
         if (req.method === 'GET') { res.setHeader('Access-Control-Allow-Origin', '*'); if (!objects.has(path)) return send(404, { message: 'missing' });
           const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || ''), all = objects.get(path);
           if (range) { const part = all.subarray(Number(range[1]), Number(range[2]) + 1); res.writeHead(206, { 'Content-Range': `bytes ${range[1]}-${Number(range[1]) + part.length - 1}/${all.length}` }); return res.end(part); }
@@ -57,17 +57,19 @@ module.exports = function start(port, key, { messagesTable = false } = {}) {
     req.on('data', c => d += c); req.on('end', () => {
       const key_ = eq && eq.startsWith('eq.') ? eq.slice(3) : null;
       if (req.method === 'GET') {
+        if (messagesTable === 'basic' && t === 'owner_messages' && /submission_id/.test(u.searchParams.get('select') || '')) return send(400, { code: '42703' });
         let rows = [...T[t].values()];
         for (const [field, value] of u.searchParams.entries()) if (value.startsWith('eq.')) rows = rows.filter(r => String(r[field]) === value.slice(3));
         if (u.searchParams.has('order')) { const field = u.searchParams.get('order').split('.')[0]; rows.sort((a, b) => (a[field] || 0) - (b[field] || 0)); }
         if (u.searchParams.has('limit')) rows = rows.slice(0, Number(u.searchParams.get('limit')));
         return send(200, rows);
       }
-      if (req.method === 'POST') { for (const r of [JSON.parse(d)].flat()) T[t].set(String(r[pk]), r); return send(201); }
+      if (req.method === 'POST') { const many = [JSON.parse(d)].flat(), prefer = req.headers.prefer || ''; if (!/resolution=/.test(prefer) && many.some(r => T[t].has(String(r[pk])))) return send(409, {}); if (/ignore-duplicates/.test(prefer)) { for (const r of many) if (!T[t].has(String(r[pk]))) T[t].set(String(r[pk]), r); return send(201); } for (const r of many) T[t].set(String(r[pk]), r); return send(201); }
       if (req.method === 'PATCH') { const r = T[t].get(key_); if (r) Object.assign(r, JSON.parse(d)); return send(204); }
       if (req.method === 'DELETE') { if (key_ !== null) T[t].delete(key_); return send(204); }
       send(405);
     });
   });
+  srv.tables = T; srv.objects = objects;
   return new Promise(r => srv.listen(port, '127.0.0.1', () => r(srv)));
 };

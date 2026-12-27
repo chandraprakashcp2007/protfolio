@@ -95,7 +95,7 @@ test('Uploads validate PDF signatures and serve files without exposing upload pa
   assert.equal((await fetch(B + '/api/upload', { method: 'POST', headers: h, body: Buffer.from('not a PDF') })).status, 400);
   const upload = await fetch(B + '/api/upload', { method: 'POST', headers: h, body: Buffer.from('%PDF-1.7\nportfolio') });
   assert.equal(upload.status, 201); const asset = await upload.json();
-  assert.equal((await fetch(B + asset.url)).status, 200);
+  assert.equal((await fetch(B + asset.url, { headers: { cookie } })).status, 200); assert.equal((await fetch(B + asset.url)).status, 404, 'an unpublished file is for the owner only');
   const cert = await post('/api/items/certificates', { title: 'Uploaded certificate', issuer: '', issueDate: '', credentialUrl: '', documentUrl: '', mediaId: asset.id, description: '' }, { cookie, 'x-csrf-token': csrf });
   assert.equal(cert.status, 201);
   assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 409);

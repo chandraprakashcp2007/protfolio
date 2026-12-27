@@ -48,7 +48,7 @@ test('Supabase asset uploads are server authenticated and removable', async () =
   const data = Buffer.from('%PDF-1.7\nCMS test');
   const upload = await fetch(B + '/api/upload', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/pdf', 'x-file-name': 'cms-test.pdf' }, body: data });
   assert.equal(upload.status, 201); const asset = await upload.json();
-  const publicFile = await fetch(B + asset.url); assert.equal(publicFile.status, 200);
+  const publicFile = await fetch(B + asset.url, { headers: { cookie } }); assert.equal(publicFile.status, 200);
   assert.equal((await post(`/api/media/${asset.id}`, {}, { cookie, 'x-csrf-token': csrf }, 'DELETE')).status, 200);
   assert.equal((await fetch(B + asset.url)).status, 404);
 });

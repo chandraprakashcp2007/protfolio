@@ -14,7 +14,7 @@ Uploads accept PDF, JPEG, PNG, WebP, or GIF. PDFs are limited to 15 MB; images t
 2. Open the Supabase project's **SQL Editor** and run these files, in order:
    - `supabase/migrations/001_portfolio_owner_tables.sql` (if not already applied)
    - `supabase/migrations/002_portfolio_cms.sql`
-   - `supabase/migrations/003_portfolio_messages.sql` (contact inbox table; optional, additive, can be applied at any time)
+   - `supabase/migrations/004_portfolio_message_delivery.sql` (contact inbox table with email status; additive, includes 003, safe to run twice and at any time). Messages received before it are moved into the table automatically. `/api/health` then reports `"inbox": "database"`.
 3. In **Project Settings → API → Exposed schemas**, add `portfolio`. Save the change.
 4. In your hosting provider's server-side environment settings, set:
    - `SUPABASE_URL` — the project URL
@@ -35,7 +35,18 @@ The service-role key is used only by the Node server. Do not put it in `public/`
    - `CONTACT_FROM_EMAIL` — optional, for example `Portfolio <contact@yourdomain.com>`; needs a domain verified in Resend
 3. Redeploy. `/api/health` then reports `"emailConfigured": true`. Send yourself a test message.
 
-Without a verified domain, messages are sent from `onboarding@resend.dev`, which Resend delivers only to the email address of your Resend account. Each alert has the subject `NEW PORTFOLIO MESSAGE — CP` and a link that opens your inbox. The inbox works without any of this.
+Without a verified domain, messages are sent from `onboarding@resend.dev`, which Resend delivers only to the email address of your Resend account. If an alert fails, open the message in the inbox: it shows the reason and a “Try again” button.
+
+| Shown in the inbox | What to do |
+| --- | --- |
+| Resend did not accept RESEND_API_KEY | Create a new key, replace it in Vercel, redeploy |
+| Resend refused the sender or recipient | Verify a domain in Resend, or set `CONTACT_TO_EMAIL` to your Resend account address |
+| Too many requests / quota used up | Wait, then press “Try again” |
+| Could not be reached | Press “Try again” later |
+
+“Email alert sent” means Resend accepted the email and returned an ID. It does not prove that it reached your mailbox; check spam the first time.
+
+Each alert has the subject `NEW PORTFOLIO MESSAGE — CP` and a link that opens your inbox. The inbox works without any of this.
 
 ## Local development
 
