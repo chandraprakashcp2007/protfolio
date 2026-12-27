@@ -6,7 +6,7 @@ This update extends the existing Node.js portfolio and keeps its design, navigat
 
 Use the lock icon to open Owner Studio. Manage profile/about/contact/social links, projects and galleries, certifications, internships, skills/categories, education, achievements, resume, and uploaded media. Entries can be drafted, published, edited, removed, searched, filtered, sorted, and reordered. Only published collection entries appear publicly. Profile edits are drafts until published.
 
-Uploads accept PDF, JPEG, PNG, WebP, or GIF. PDFs are limited to 15 MB; images to 8 MB. Uploads use server-generated object names and MIME/signature checks. Original files under `originals/` are never written or replaced.
+Uploads accept PDF, JPEG, PNG, WebP, or GIF. PDFs are limited to 15 MB; images to 8 MB. Uploads use server-generated object names and MIME/signature checks. Files above 4 MB go from the browser straight to Supabase storage with a single-use signed address, because Vercel limits requests to 4.5 MB; the server then checks the stored file. Original files under `originals/` are never written or replaced.
 
 ## Supabase setup (recommended for production and required for Vercel persistence)
 
@@ -24,6 +24,17 @@ Uploads accept PDF, JPEG, PNG, WebP, or GIF. PDFs are limited to 15 MB; images t
 6. Sign in with the existing owner login and verify a draft, published entry, and test upload. Remove the test entry/file before using real content.
 
 The service-role key is used only by the Node server. Do not put it in `public/`, HTML, browser JavaScript, or a `NEXT_PUBLIC_*` variable. The `portfolio-public` bucket is public-read so published portfolio images/documents work for visitors; writes and deletes are server-side only. Private owner tables have RLS enabled and no browser-role policies.
+
+## Contact form email (Resend)
+
+1. Create an account at https://resend.com with the address that should receive messages, and create an API key with sending access.
+2. In Vercel, open the project, then Settings → Environment Variables, and add for Production:
+   - `RESEND_API_KEY` — the key (mark it sensitive)
+   - `CONTACT_TO_EMAIL` — where messages go; optional, defaults to the contact email in your published profile
+   - `CONTACT_FROM_EMAIL` — optional, for example `Portfolio <contact@yourdomain.com>`; needs a domain verified in Resend
+3. Redeploy. `/api/health` then reports `"emailConfigured": true`. Send yourself a test message.
+
+Without a verified domain, messages are sent from `onboarding@resend.dev`, which Resend delivers only to the email address of your Resend account. No extra database migration is needed.
 
 ## Local development
 
@@ -45,4 +56,4 @@ Open `http://localhost:3000`. To use Supabase locally, configure `SUPABASE_URL` 
 
 ## Known pending production checks
 
-The repository tests exercise local and mocked-Supabase CRUD, authentication, publishing, file signature checks, asset reads/deletes, and missing-database errors. A live Supabase project and hosting credentials are not present in this workspace, so you must still run the migration and confirm `/api/health` and a test upload against your own project before launch. The contact form remains a preview and does not send email.
+The repository tests exercise local and mocked-Supabase CRUD, authentication, publishing, file signature checks, asset reads/deletes, and missing-database errors. A live Supabase project and hosting credentials are not present in this workspace, so confirm `/api/health` and a test upload against your own project after each deployment.

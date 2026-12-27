@@ -2,51 +2,75 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chandra Prakash — Think. Build. Innovate.</title>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<meta name="description" content="Portfolio of Chandra Prakash, an Electronics and Computer Engineering student at KIOT, Salem, focused on generative AI, machine learning and software engineering.">
+<meta name="theme-color" content="#050505"><meta property="og:title" content="Chandra Prakash — Think. Build. Innovate."><meta property="og:type" content="website"><meta property="og:url" content="https://protfolio-eight-mauve.vercel.app/"><meta property="og:image" content="https://protfolio-eight-mauve.vercel.app/assets/portrait.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23E10600'/%3E%3Ctext x='16' y='22' font-family='Impact,sans-serif' font-size='16' fill='%23fff' text-anchor='middle'%3ECP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<div id="intro" role="dialog" aria-label="Introduction"><button class="sk" id="skip">Skip intro</button><div class="stage"><div class="smoke"></div><canvas id="pt"></canvas><i class="st" style="top:18%;animation-delay:0.1s"></i><i class="st" style="top:34%;animation-delay:0.7s"></i><i class="st" style="top:52%;animation-delay:0.3s"></i><i class="st" style="top:70%;animation-delay:1s"></i><i class="st" style="top:84%;animation-delay:0.5s"></i><div class="pw"><div class="tilt"><img id="ip" alt="Chandra Prakash in a black suit and white shirt" src="assets/portrait.webp"><div class="sweep"></div></div></div><div class="ttl"><h1 id="nm" aria-label="Chandra Prakash"></h1><p class="w">WELCOME TO MY PORTFOLIO</p><p class="t">DEVELOPER. ENGINEER. INNOVATOR.</p></div></div></div>
+<a class="skip-link" href="#home">Skip to content</a>
+<div id="intro" role="dialog" aria-label="Introduction"><button class="sk" id="skip">Skip intro</button><div class="stage"><div class="smoke"></div><canvas id="pt"></canvas><i class="st" style="top:18%;animation-delay:0.1s"></i><i class="st" style="top:34%;animation-delay:0.7s"></i><i class="st" style="top:52%;animation-delay:0.3s"></i><i class="st" style="top:70%;animation-delay:1s"></i><i class="st" style="top:84%;animation-delay:0.5s"></i><div class="pw"><div class="tilt"><img id="ip" alt="Chandra Prakash in a black suit and white shirt" src="assets/portrait.webp"><div class="sweep"></div></div></div><div class="ttl"><p id="nm" aria-label="Chandra Prakash"></p><p class="w">WELCOME TO MY PORTFOLIO</p><p class="t">DEVELOPER. ENGINEER. INNOVATOR.</p></div></div></div>
 
-<nav id="nav"><a class="logo" href="#home">CP</a>
-<div class="links"><a href="#home">Home</a><a href="#about">About me</a><a href="#projects">Projects</a><a href="#certs">Certifications</a><a href="#intern">Internships</a><a href="#skills">Skills</a><a href="#edu">Education</a><a href="#achievements">Achievements</a><a href="#resume">Resume</a><a href="#contact">Contact</a></div>
-<button class="lock" id="lk" aria-label="Owner login">🔒</button></nav>
+<nav id="nav" aria-label="Main"><a class="logo" href="#home" aria-label="Chandra Prakash, home">CP</a>
+<div class="links" id="navLinks"><a href="#home">Home</a><a href="#about">About</a><a href="#ai">AI</a><a href="#projects">Projects</a><a href="#certs">Certifications</a><a href="#intern">Internships</a><a href="#skills">Skills</a><a href="#edu">Education</a><a href="#achievements">Achievements</a><a href="#resume">Resume</a><a href="#contact">Contact</a></div>
+<button class="lock" id="lk" aria-label="Owner login"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+<button class="lock menu" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></nav>
 
 <main>
-<header class="hero" id="home"><div>
+<header class="hero" id="home"><div class="hero-copy">
 <p class="tag">THINK. BUILD. INNOVATE.</p>
-<h1>CHANDRA<br>PRAKASH</h1>
-<p class="sub" id="heroSummary">Bachelor of Engineering<br><span data-f="department">[Department — editable placeholder]</span></p>
-<p class="sub" id="heroHeadline" data-f="headline" hidden></p>
-<a class="btn p" href="#projects">Explore my journey</a><a class="btn" href="#projects">View my projects</a><a class="btn" id="resumeButton" href="#resume">Download resume</a></div>
-<div class="figure"><img id="hp" alt="Chandra Prakash in a black suit and white shirt"></div></header>
+<h1 id="heroName">CHANDRA
+PRAKASH</h1>
+<p class="headline" id="heroHeadline" hidden></p>
+<p class="sub">Bachelor of Engineering<br><span data-f="department">Electronics and Computer Engineering</span></p>
+<div class="actions"><a class="btn p" href="#about">Explore my journey</a><a class="btn" id="heroProjects" href="#projects" hidden>View my projects</a><a class="btn" id="resumeButton" href="#resume" hidden>View resume</a><span id="heroGithub"></span></div></div>
+<div class="figure"><img id="hp" alt="Chandra Prakash in a black suit and white shirt" src="assets/portrait.webp"></div></header>
 
-<section class="c" id="about"><h2>About me</h2><div class="empty">Chandra Prakash<br>Bachelor of Engineering · <span data-f="department">[Department]</span><br><br><span data-f="intro">Your story will appear here once you add it.</span></div></section>
-<section class="c" id="projects"><h2>Projects</h2><div class="portfolio-grid" id="projectsList"></div></section>
-<section class="c" id="certs"><h2>Certifications</h2><div class="count" id="certCount" aria-live="polite"></div><div class="portfolio-grid" id="certificatesList"></div></section>
-<section class="c" id="intern"><h2>Internships</h2><div class="portfolio-grid" id="internshipsList"></div></section>
-<section class="c" id="skills"><h2>Skill universe</h2><div class="portfolio-grid" id="skillsList"></div></section>
-<section class="c" id="edu"><h2>Education</h2><div class="portfolio-grid" id="educationList"></div></section>
-<section class="c" id="achievements"><h2>Achievements & awards</h2><div class="portfolio-grid" id="achievementsList"></div></section>
-<section class="c" id="resume"><h2>Resume</h2><div id="resumeContent"></div></section>
-<section class="c" id="contact"><h2>The next great thing starts with a conversation.</h2>
-<p class="sub" id="contactDetails">Let's collaborate. <span id="contactEmail">Email: <a style="color:#FF2D2D" href="mailto:chandraprakashcp2007@gmail.com">chandraprakashcp2007@gmail.com</a></span> <span id="contactMeta"></span></p>
-<form id="cf">
-<input placeholder="Name" required aria-label="Name"><input type="email" placeholder="Email" required aria-label="Email">
-<textarea rows="5" placeholder="Message" required aria-label="Message"></textarea>
-<button class="btn p">Send message</button><p hidden style="color:var(--mut)">Preview only: sending needs the backend email service.</p></form></section>
+<section class="c" id="about"><div class="about">
+<div class="about-copy"><h2>About me</h2>
+<p class="about-name" id="aboutName">Chandra Prakash</p>
+<p class="about-role"><span data-f="department">Electronics and Computer Engineering</span><span data-f="institution">Knowledge Institute of Technology (KIOT), Salem</span></p>
+<div class="prose" id="introText"><p>Electronics and Computer Engineering student, passionate about technology, innovation and continuous learning.</p></div>
+<dl class="focus" id="focusAreas"></dl></div>
+<div class="about-visual"><div class="net" id="neural"><canvas id="neuralCanvas" role="img" aria-label="Animated neural network with signals moving between connected nodes"></canvas></div>
+<p class="net-caption" id="neuralCaption" aria-live="polite" data-idle="The fields I work in feed into each other. Pick one to follow its connections.">The fields I work in feed into each other. Pick one to follow its connections.</p></div>
+</div></section>
+
+<section class="c" id="ai"><div class="head"><h2>How a language model thinks</h2><p>Follow a sentence through the six steps behind every LLM. This is a teaching illustration that runs in your browser: the values are examples, and no live model is connected.</p></div>
+<div class="llm"><form id="llmForm" class="llm-form"><label for="llmInput">Your text</label><input id="llmInput" maxlength="120" autocomplete="off" value="Curious engineers build intelligent systems with"><button class="btn" type="button" id="llmPlay">Play all steps</button></form>
+<div class="llm-steps" id="llmSteps" role="tablist" aria-label="Processing steps"></div><div class="llm-view" id="llmView" role="tabpanel" tabindex="0"></div></div>
+<div class="arch"><div class="arch-tabs" id="archTabs" role="tablist" aria-label="AI architectures"></div><div class="arch-panel" id="archPanel" role="tabpanel" tabindex="0"></div></div></section>
+
+<section class="c" id="projects" hidden><div class="head"><h2>Projects</h2></div><div class="projects" id="projectsList"></div></section>
+<section class="c" id="certs" hidden><div class="head split"><h2>Certifications</h2><div class="cert-controls" id="certControls" hidden><button class="btn sm" id="certPause" type="button">Pause scrolling</button><button class="round" id="certPrev" type="button" aria-label="Previous certificate">←</button><button class="round" id="certNext" type="button" aria-label="Next certificate">→</button></div></div><ul class="cert-track" id="certificatesList" tabindex="0" aria-label="Certificates"></ul></section>
+<section class="c" id="intern" hidden><div class="head"><h2>Internships</h2></div><ol class="timeline" id="internshipsList"></ol></section>
+<section class="c" id="skills" hidden><div class="head"><h2>Skill universe</h2></div><div class="skills" id="skillsList"></div></section>
+<section class="c" id="edu"><div class="head"><h2>Education</h2></div><ol class="timeline" id="educationList"></ol></section>
+<section class="c" id="achievements" hidden><div class="head"><h2>Achievements &amp; awards</h2></div><ol class="timeline" id="achievementsList"></ol></section>
+<section class="c" id="resume" hidden><div class="resume"><div><h2>Resume</h2><p class="resume-title" id="resumeTitle"></p><p class="meta" id="resumeMeta"></p><p class="sub" id="resumeSummary"></p><div class="actions" id="resumeActions"></div></div><div class="resume-preview" id="resumePreview"></div></div></section>
+<section class="c" id="contact"><div class="contact"><div><h2>The next great thing starts with a conversation.</h2>
+<p class="sub">Let's collaborate.</p><dl class="contact-list" id="contactList"><div><dt>Email</dt><dd><a href="mailto:chandraprakashcp2007@gmail.com">chandraprakashcp2007@gmail.com</a></dd></div></dl></div>
+<form id="cf" novalidate>
+<div class="field"><label for="cfName">Name</label><input id="cfName" name="name" maxlength="120" autocomplete="name" required></div>
+<div class="field"><label for="cfEmail">Email</label><input id="cfEmail" name="email" type="email" maxlength="254" autocomplete="email" required></div>
+<div class="field"><label for="cfMessage">Message</label><textarea id="cfMessage" name="message" rows="6" maxlength="5000" required></textarea></div>
+<div class="hp" aria-hidden="true"><label for="cfCompany">Leave this empty</label><input id="cfCompany" name="company" tabindex="-1" autocomplete="off"></div>
+<button class="btn p" id="cfSend">Send message</button><p class="form-status" id="cfStatus" role="status"></p></form></div></section>
 </main>
-<footer><span>Developed by Chandra Prakash.</span><span id="soc"></span><button class="btn" id="rp" style="margin:0">Replay introduction</button></footer>
+<footer><div class="foot-brand"><span class="logo">CP</span><p>Developed by <span id="footName">Chandra Prakash</span>.</p></div><div id="soc" class="social"></div><button class="btn sm" id="rp">Replay introduction</button></footer>
 
-<dialog id="dlg" class="dl studio">
-<div class="studio-head"><div><p class="tag">OWNER STUDIO</p><h2>Portfolio CMS</h2></div><div class="studio-head-actions"><button class="btn" id="lo" type="button">Sign out</button><button class="btn" type="button" data-close aria-label="Close Owner Studio">Close</button></div></div>
+<dialog id="viewer" class="viewer" aria-labelledby="viewerTitle"><div class="viewer-head"><div><h2 id="viewerTitle"></h2><p class="meta" id="viewerMeta"></p></div><button class="round" id="viewerClose" type="button" aria-label="Close">✕</button></div><div class="viewer-body" id="viewerBody" tabindex="0"></div><div class="viewer-foot"><div class="viewer-nav"><button class="round" id="viewerPrev" type="button" aria-label="Previous">←</button><span id="viewerCount" aria-live="polite"></span><button class="round" id="viewerNext" type="button" aria-label="Next">→</button></div><div class="actions" id="viewerActions"></div></div></dialog>
+
+<dialog id="dlg" class="dl studio" aria-label="Owner Studio">
+<div class="studio-head"><h2>Owner Studio</h2><div class="studio-head-actions"><button class="btn sm" id="lo" type="button" hidden>Sign out</button><button class="btn sm" type="button" data-close>Close</button></div></div>
 <form id="lf"><p class="studio-intro">Sign in to manage your public portfolio. Visitors do not need an account.</p><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password" required>
-<p class="msg" id="lmsg" role="alert"></p><div class="row2"><button class="btn p" type="submit">Sign in</button><button class="btn" type="button" data-close>Close</button></div></form>
+<p class="msg" id="lmsg" role="alert"></p><button class="btn p" type="submit">Sign in</button></form>
 <section id="studio" hidden aria-label="Portfolio content management">
 <nav class="studio-nav" id="studioNav" aria-label="Owner Studio sections"></nav>
-<div class="studio-main"><div class="studio-summary" id="studioSummary"></div>
-<div class="studio-toolbar"><input id="studioSearch" type="search" placeholder="Search content" aria-label="Search content"><select id="studioFilter" aria-label="Filter by publishing status"><option value="all">All content</option><option value="published">Published</option><option value="draft">Drafts</option></select><select id="studioSort" aria-label="Sort content"><option value="order">Manual order</option><option value="title">Title A–Z</option></select><button class="btn p" id="studioAdd" type="button">Add new</button></div>
-<div class="studio-content"><div id="studioList" class="studio-list"></div><form id="studioEditor" class="studio-editor" hidden></form></div>
-<p class="msg" id="studioMsg" role="status"></p></div>
+<div class="studio-main"><p class="msg" id="studioMsg" role="status"></p>
+<div class="studio-toolbar" id="studioToolbar"><input id="studioSearch" type="search" placeholder="Search" aria-label="Search content"><select id="studioFilter" aria-label="Filter by publishing status"><option value="all">All</option><option value="published">Published</option><option value="draft">Drafts</option></select><select id="studioSort" aria-label="Sort content"><option value="order">Manual order</option><option value="title">Title A–Z</option></select><button class="btn p" id="studioAdd" type="button">Add new</button></div>
+<div class="studio-content"><div id="studioList" class="studio-list"></div><form id="studioEditor" class="studio-editor" novalidate hidden></form></div></div>
 </section>
 </dialog>
 
-<script src="app.js"></script></body></html>
+<script type="module" src="app.js"></script></body></html>

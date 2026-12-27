@@ -1,1 +1,19 @@
-{"name":"chandra-prakash-portfolio","version":"1.0.0","private":true,"description":"Cinematic portfolio with server-side owner login (zero npm dependencies).","engines":{"node":">=20"},"scripts":{"start":"node server.js","test":"node --test tests/auth.test.js tests/supabase.test.js","hash":"node scripts/hash-password.js"},"license":"UNLICENSED"}
+{
+  "name": "chandra-prakash-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cinematic portfolio with server-side owner login (zero runtime npm dependencies).",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/auth.test.js tests/supabase.test.js tests/validation.test.js tests/vercel.test.js",
+    "hash": "node scripts/hash-password.js",
+    "test:e2e": "node --test tests/e2e-owner.test.js tests/e2e-visitor.test.js"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
